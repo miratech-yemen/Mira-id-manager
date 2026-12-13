@@ -197,7 +197,8 @@ fun LoginScreen(
                                 }
                                 val resp = res.getOrNull()
                                 val body = resp?.body()
-                                val token = (body?.token ?: body?.data?.token).orEmpty().trim()
+                                val resolvedBranch = (body?.branchId?.takeIf { it > 0 } ?: user?.branchId?.takeIf { it > 0 })
+val token = (body?.token ?: body?.data?.token).orEmpty().trim()
                                 val user = body?.data
 
                                 if (resp?.isSuccessful == true && token.isNotBlank()) {

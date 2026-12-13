@@ -244,7 +244,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column {
                                     Text(u.name, fontWeight = FontWeight.Bold, color = GoldPrimary)
-                                    Text("${u.username} • ${u.role ?: "موظف"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${u.username}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if (u.activeExtensionMinutes > 0) {
                                     Text("تمديد نشط: ${u.activeExtensionMinutes} د", color = EmeraldOk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
