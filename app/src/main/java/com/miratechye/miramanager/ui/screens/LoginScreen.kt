@@ -48,8 +48,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.miratechye.miramanager.core.network.ManagerApiClient
 import com.miratechye.miramanager.core.network.LoginRequest
-import com.miratechye.miramanager.core.network.resolvedToken
-import com.miratechye.miramanager.core.network.resolvedUser
 import com.miratechye.miramanager.core.security.ManagerSession
 import com.miratechye.miramanager.core.security.ManagerSessionStore
 import com.miratechye.miramanager.ui.theme.CrimsonErr
@@ -199,8 +197,8 @@ fun LoginScreen(
                                 }
                                 val resp = res.getOrNull()
                                 val body = resp?.body()
-                                val token = body?.resolvedToken().orEmpty()
-                                val user = body?.resolvedUser()
+                                val token = (body?.token ?: body?.data?.token).orEmpty().trim()
+                                val user = body?.data
 
                                 if (resp?.isSuccessful == true && token.isNotBlank()) {
                                     apiClient.updateCredentials(cleanUrl, token, user?.branchId ?: 0)
@@ -221,12 +219,12 @@ fun LoginScreen(
                                         apiClient.updateCredentials(cleanUrl, "")
                                         errorMsg = "هذا الحساب لا يملك صلاحية إدارية من الخادم للدخول إلى تطبيق المدير."
                                     } else {
-                                        val finalBranch = permResp?.data?.branchId ?: user?.branchId ?: 0
+                                        val finalBranch = permResp?.data?.branchId ?: resolvedBranch ?: 0
                                         sessionStore.saveSession(
                                             token = token,
-                                            username = user?.username?.ifBlank { username.trim() } ?: username.trim(),
-                                            displayName = user?.name?.ifBlank { username.trim() } ?: username.trim(),
-                                            roleName = user?.roleNameAr ?: user?.roleName ?: "مدير",
+                                            username = (user?.username ?: body?.username)?.ifBlank { username.trim() } ?: username.trim(),
+                                            displayName = (user?.displayName ?: body?.displayName ?: user?.username ?: body?.username)?.ifBlank { username.trim() } ?: username.trim(),
+                                            roleName = (user?.role ?: body?.role)?.ifBlank { "مدير" } ?: "مدير",
                                             serverUrl = cleanUrl,
                                             branchId = finalBranch
                                         )
