@@ -174,7 +174,6 @@ fun LoginScreen(
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
-                    }
 
                     Button(
                         enabled = !isLoading && username.isNotBlank() && password.isNotBlank(),
@@ -194,14 +193,12 @@ fun LoginScreen(
                                             )
                                         )
                                     }
-                                }
                                 val resp = res.getOrNull()
                                 val body = resp?.body()
-                                val resolvedBranch = (body?.branchId?.takeIf { it > 0 } ?: user?.branchId?.takeIf { it > 0 })
 val token = (body?.token ?: body?.data?.token).orEmpty().trim()
                                 val user = body?.data
+                                val resolvedBranch = body?.branchId?.takeIf { it > 0 } ?: user?.branchId?.takeIf { it > 0 }
                                 if (resp?.isSuccessful == true && token.isNotBlank()) {
-                                    val resolvedBranch = body?.branchId?.takeIf { it > 0 } ?: user?.branchId?.takeIf { it > 0 }
                                     apiClient.updateCredentials(cleanUrl, token, resolvedBranch)
                                     val permResp = withContext(Dispatchers.IO) {
                                         runCatching { apiClient.api.getMyPermissions() }.getOrNull()?.body()
@@ -231,7 +228,6 @@ val token = (body?.token ?: body?.data?.token).orEmpty().trim()
                                         )
                                         onLoginSuccess(sessionStore.loadSession())
                                     }
-                                    }
                                 } else {
                                     val errBody = runCatching { resp?.errorBody()?.string() }.getOrNull()
                                     val parsedErr = runCatching {
@@ -252,10 +248,3 @@ val token = (body?.token ?: body?.data?.token).orEmpty().trim()
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("دخول المدير الآمن", fontWeight = FontWeight.Bold)
                             }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
