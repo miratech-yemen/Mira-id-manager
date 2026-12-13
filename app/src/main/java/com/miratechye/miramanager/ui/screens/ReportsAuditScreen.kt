@@ -68,7 +68,7 @@ fun ReportsAuditScreen(apiClient: ManagerApiClient) {
                 if (it.success) {
                     attLogs = it.logs
                     logs = it.logs
-                    summary = it.summary
+                    summary = AttendanceSummaryDto(totalShifts = it.logs.size, totalWorkedMinutes = it.logs.sumOf { l -> l.workedMinutes }, totalLateMinutes = it.logs.sumOf { l -> l.lateMinutes }, uniqueEmployees = it.logs.map { l -> l.userId }.distinct().size)
                 }
             }
             runCatching { apiClient.api.getPosSales() }.getOrNull()?.body()?.let {
@@ -102,7 +102,7 @@ fun ReportsAuditScreen(apiClient: ManagerApiClient) {
                 attLogs.take(20).forEach { a ->
                     add(
                         AuditTimelineItem(
-                            title = "حركة بصمة — ${a.userName ?: "موظف"}",
+                            title = "حركة بصمة — ${a.userName.ifBlank { "موظف" }}",
                             detail = "دخول: ${a.checkInAt ?: "-"} • خروج: ${a.checkOutAt ?: "نشط"}",
                             timestamp = a.workDate,
                             category = "حضور"
@@ -161,7 +161,7 @@ fun ReportsAuditScreen(apiClient: ManagerApiClient) {
                     Surface(color = ObsidianCard, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(row.userName ?: "موظف", fontWeight = FontWeight.Bold, color = GoldPrimary)
+                                Text(row.userName.ifBlank { "موظف" }, fontWeight = FontWeight.Bold, color = GoldPrimary)
                                 Text(row.workDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text("دخول: ${row.checkInAt ?: "-"} • خروج: ${row.checkOutAt ?: "نشط"} • تأخير: ${row.lateMinutes} د", style = MaterialTheme.typography.bodySmall)

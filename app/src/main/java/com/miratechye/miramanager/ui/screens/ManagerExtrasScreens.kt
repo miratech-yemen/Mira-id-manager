@@ -54,7 +54,7 @@ fun AttendanceLogsScreen(apiClient: ManagerApiClient) {
             runCatching { apiClient.api.getWorkforceLogs() }.getOrNull()?.body()?.let {
                 if (it.success) {
                     logs = it.logs
-                    summary = it.summary
+                    summary = AttendanceSummaryDto(totalShifts = it.logs.size, totalWorkedMinutes = it.logs.sumOf { l -> l.workedMinutes }, totalLateMinutes = it.logs.sumOf { l -> l.lateMinutes }, uniqueEmployees = it.logs.map { l -> l.userId }.distinct().size)
                 }
             }
         }
@@ -92,7 +92,7 @@ fun AttendanceLogsScreen(apiClient: ManagerApiClient) {
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(row.userName ?: "موظف", fontWeight = FontWeight.Bold, color = GoldPrimary)
+                        Text(row.userName.ifBlank { "موظف" }, fontWeight = FontWeight.Bold, color = GoldPrimary)
                         Text(row.workDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(

@@ -47,7 +47,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.miratechye.miramanager.core.network.ManagerApiClient
-import com.miratechye.miramanager.core.network.ManagerLoginRequest
+import com.miratechye.miramanager.core.network.LoginRequest
+import com.miratechye.miramanager.core.network.resolvedToken
+import com.miratechye.miramanager.core.network.resolvedUser
 import com.miratechye.miramanager.core.security.ManagerSession
 import com.miratechye.miramanager.core.security.ManagerSessionStore
 import com.miratechye.miramanager.ui.theme.CrimsonErr
@@ -187,7 +189,7 @@ fun LoginScreen(
                                 val res = withContext(Dispatchers.IO) {
                                     runCatching {
                                         apiClient.api.login(
-                                            ManagerLoginRequest(
+                                            LoginRequest(
                                                 username = username.trim(),
                                                 password = password,
                                                 deviceId = sessionStore.getOrCreateDeviceId()
@@ -201,7 +203,7 @@ fun LoginScreen(
                                 val user = body?.resolvedUser()
 
                                 if (resp?.isSuccessful == true && token.isNotBlank()) {
-                                    apiClient.updateCredentials(cleanUrl, token, user?.branchId)
+                                    apiClient.updateCredentials(cleanUrl, token, user?.branchId ?: 0)
                                     val permResp = withContext(Dispatchers.IO) {
                                         runCatching { apiClient.api.getMyPermissions() }.getOrNull()?.body()
                                     }
@@ -219,7 +221,7 @@ fun LoginScreen(
                                         apiClient.updateCredentials(cleanUrl, "")
                                         errorMsg = "هذا الحساب لا يملك صلاحية إدارية من الخادم للدخول إلى تطبيق المدير."
                                     } else {
-                                        val finalBranch = permResp?.data?.branchId ?: user?.branchId
+                                        val finalBranch = permResp?.data?.branchId ?: user?.branchId ?: 0
                                         sessionStore.saveSession(
                                             token = token,
                                             username = user?.username?.ifBlank { username.trim() } ?: username.trim(),

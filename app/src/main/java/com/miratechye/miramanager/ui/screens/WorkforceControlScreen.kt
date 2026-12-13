@@ -69,7 +69,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
     var isSubmitting by remember { mutableStateOf(false) }
 
     var leaves by remember { mutableStateOf<List<WorkforceLeaveDto>>(emptyList()) }
-    var users by remember { mutableStateOf<List<WorkforceUserRuleDto>>(emptyList()) }
+    var users by remember { mutableStateOf<List<WorkforceEmployeeDto>>(emptyList()) }
     var policy by remember { mutableStateOf(WorkforcePolicyDto()) }
 
     // Editable policy fields
@@ -77,7 +77,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
     var enforceGeofence by remember(policy) { mutableStateOf(policy.enforceGeofence) }
     var enforceShiftWindow by remember(policy) { mutableStateOf(policy.enforceShiftWindow) }
     var requireBiometric by remember(policy) { mutableStateOf(policy.requireBiometricAttendance) }
-    var enforceDeviceBinding by remember(policy) { mutableStateOf(policy.enforceDeviceBinding) }
+    var enforceDeviceBinding by remember(policy) { mutableStateOf(false) }
     var enable5mWarning by remember(policy) { mutableStateOf(policy.enable5mWarning) }
     var allowExtRequests by remember(policy) { mutableStateOf(policy.allowExtensionRequests) }
     var exemptAdmin by remember(policy) { mutableStateOf(policy.exemptAdmin) }
@@ -94,7 +94,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
             }
             runCatching { apiClient.api.getWorkforcePolicy() }.getOrNull()?.body()?.let {
                 if (it.success) {
-                    users = it.users
+                    users = it.employees
                     it.policy?.let { p -> policy = p }
                 }
             }
@@ -243,10 +243,10 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column {
                                     Text(u.name, fontWeight = FontWeight.Bold, color = GoldPrimary)
-                                    Text("${u.username} • ${u.roleNameAr ?: "موظف"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${u.username} • ${u.role ?: "موظف"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                if (u.activeExtensionMinutesLeft > 0) {
-                                    Text("تمديد نشط: ${u.activeExtensionMinutesLeft} د", color = EmeraldOk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                                if (u.activeExtensionMinutes > 0) {
+                                    Text("تمديد نشط: ${u.activeExtensionMinutes} د", color = EmeraldOk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
 
@@ -274,7 +274,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                             }
 
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (u.activeExtensionMinutesLeft > 0) {
+                                if (u.activeExtensionMinutes > 0) {
                                     Button(
                                         enabled = !isSubmitting,
                                         onClick = {
@@ -294,7 +294,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                         Text("إلغاء التمديد", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                     }
                                 }
-                                if (!u.boundDeviceId.isNullOrBlank()) {
+                                if (!u.lastDeviceId.isNullOrBlank()) {
                                     OutlinedButton(
                                         enabled = !isSubmitting,
                                         onClick = {
@@ -356,27 +356,21 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                 onClick = {
                                     scope.launch {
                                         isSubmitting = true
-                                        val payload = mapOf(
-                                            "branch_id" to policy.branchId,
-                                            "enabled" to enabled,
-                                            "shop_lat" to policy.shopLat,
-                                            "shop_lng" to policy.shopLng,
-                                            "radius_meters" to (radiusMeters.toIntOrNull() ?: 80),
-                                            "shop_wifi_bssid" to policy.shopWifiBssid,
-                                            "shift_start" to shiftStart.trim(),
-                                            "shift_end" to shiftEnd.trim(),
-                                            "require_biometric_attendance" to requireBiometric,
-                                            "exempt_admin" to exemptAdmin,
-                                            "enforcement_scope" to policy.enforcementScope,
-                                            "enforce_device_binding" to enforceDeviceBinding,
-                                            "simulation_mode" to simulationMode,
-                                            "enforce_geofence" to enforceGeofence,
-                                            "enforce_shift_window" to enforceShiftWindow,
-                                            "enable_5m_warning" to enable5mWarning,
-                                            "allow_extension_requests" to allowExtRequests
+                                        val updatedPolicy = policy.copy(
+                                            enabled = enabled,
+                                            enforceGeofence = enforceGeofence,
+                                            enforceShiftWindow = enforceShiftWindow,
+                                            requireBiometricAttendance = requireBiometric,
+                                            enable5mWarning = enable5mWarning,
+                                            allowExtensionRequests = allowExtRequests,
+                                            exemptAdmin = exemptAdmin,
+                                            simulationMode = simulationMode,
+                                            radiusMeters = radiusMeters.toIntOrNull() ?: 80,
+                                            shiftStart = shiftStart.trim(),
+                                            shiftEnd = shiftEnd.trim()
                                         )
                                         val r = withContext(Dispatchers.IO) {
-                                            runCatching { apiClient.api.saveWorkforcePolicy(payload) }.getOrNull()
+                                            runCatching { apiClient.api.saveWorkforcePolicy(updatedPolicy) }.getOrNull()
                                         }
                                         isSubmitting = false
                                         val ok = r?.isSuccessful == true && r.body()?.success == true
