@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.miratechye.miramanager.core.network.ManagerApiClient
 import com.miratechye.miramanager.core.network.WorkforceLeaveDto
+import com.miratechye.miramanager.core.network.WorkforceEmployeeDto
 import com.miratechye.miramanager.core.network.WorkforcePolicyDto
 import com.miratechye.miramanager.core.network.WorkforceUserRuleDto
 import com.miratechye.miramanager.ui.theme.AmberWarn
@@ -185,7 +186,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                 else -> "إجازة"
                             }
                             Text("$typeText • ${lv.startDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(lv.reason, style = MaterialTheme.typography.bodySmall)
+                            Text(lv.reason ?: "", style = MaterialTheme.typography.bodySmall)
 
                             if (lv.status == "pending") {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

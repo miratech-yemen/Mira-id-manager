@@ -201,7 +201,7 @@ fun LoginScreen(
                                 val user = body?.data
 
                                 if (resp?.isSuccessful == true && token.isNotBlank()) {
-                                    apiClient.updateCredentials(cleanUrl, token, user?.branchId ?: 0)
+                                    apiClient.updateCredentials(cleanUrl, token, resolvedBranch ?: 0)
                                     val permResp = withContext(Dispatchers.IO) {
                                         runCatching { apiClient.api.getMyPermissions() }.getOrNull()?.body()
                                     }
