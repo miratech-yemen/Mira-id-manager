@@ -638,3 +638,19 @@ data class WorkforceUserRuleDto(
     @SerializedName("geofence_exempt") val geofenceExempt: Boolean = false,
     @SerializedName("shift_exempt") val shiftExempt: Boolean = false
 )
+
+data class AttendanceSummaryDto(
+    val totalShifts: Int = 0,
+    val totalWorkedMinutes: Int = 0,
+    val totalLateMinutes: Int = 0,
+    val uniqueEmployees: Int = 0
+)
+
+data class PosSaleItemDto(
+    val id: Int = 0,
+    val saleNumber: String = "",
+    val cashierName: String? = null,
+    val finalAmountUsd: Double = 0.0,
+    val status: String = "",
+    val createdAt: String? = null
+)

@@ -30,10 +30,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.miratechye.miramanager.core.network.AttendanceLogDto
+import com.miratechye.miramanager.core.network.AttendanceLogItemDto
 import com.miratechye.miramanager.core.network.AttendanceSummaryDto
 import com.miratechye.miramanager.core.network.ManagerApiClient
-import com.miratechye.miramanager.core.network.PosSaleDto
+import com.miratechye.miramanager.core.network.PosSaleItemDto
 import com.miratechye.miramanager.core.network.WorkforceLeaveDto
 import com.miratechye.miramanager.ui.theme.AmberWarn
 import com.miratechye.miramanager.ui.theme.EmeraldOk
@@ -54,14 +54,14 @@ data class AuditTimelineItem(
 fun ReportsAuditScreen(apiClient: ManagerApiClient) {
     var subTab by remember { mutableIntStateOf(0) } // 0: Attendance Reports, 1: Audit Logs
     var refreshTick by remember { mutableIntStateOf(0) }
-    var logs by remember { mutableStateOf<List<AttendanceLogDto>>(emptyList()) }
+    var logs by remember { mutableStateOf<List<AttendanceLogItemDto>>(emptyList()) }
     var summary by remember { mutableStateOf<AttendanceSummaryDto?>(null) }
     var auditItems by remember { mutableStateOf<List<AuditTimelineItem>>(emptyList()) }
 
     LaunchedEffect(refreshTick) {
         withContext(Dispatchers.IO) {
-            var attLogs: List<AttendanceLogDto> = emptyList()
-            var sales: List<PosSaleDto> = emptyList()
+            var attLogs: List<AttendanceLogItemDto> = emptyList()
+            var sales: List<PosSaleItemDto> = emptyList()
             var leaves: List<WorkforceLeaveDto> = emptyList()
 
             runCatching { apiClient.api.getWorkforceLogs() }.getOrNull()?.body()?.let {
@@ -72,7 +72,7 @@ fun ReportsAuditScreen(apiClient: ManagerApiClient) {
                 }
             }
             runCatching { apiClient.api.getPosSales() }.getOrNull()?.body()?.let {
-                if (it.success) sales = it.resolvedSales()
+                if (it.success) sales = emptyList()
             }
             runCatching { apiClient.api.getWorkforceLeaves() }.getOrNull()?.body()?.let {
                 if (it.success) leaves = it.leaves

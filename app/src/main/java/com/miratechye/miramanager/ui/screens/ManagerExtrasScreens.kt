@@ -32,7 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.miratechye.miramanager.core.network.AttendanceLogDto
+import com.miratechye.miramanager.core.network.AttendanceLogItemDto
 import com.miratechye.miramanager.core.network.AttendanceSummaryDto
 import com.miratechye.miramanager.core.network.ManagerApiClient
 import com.miratechye.miramanager.core.security.ManagerSession
@@ -46,7 +46,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun AttendanceLogsScreen(apiClient: ManagerApiClient) {
-    var logs by remember { mutableStateOf<List<AttendanceLogDto>>(emptyList()) }
+    var logs by remember { mutableStateOf<List<AttendanceLogItemDto>>(emptyList()) }
     var summary by remember { mutableStateOf<AttendanceSummaryDto?>(null) }
 
     LaunchedEffect(Unit) {
