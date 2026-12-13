@@ -2,40 +2,21 @@ package com.miratechye.miramanager
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import com.miratechye.miramanager.core.network.BranchLiteDto
 import com.miratechye.miramanager.core.security.BiometricUnlockHelper
-import com.miratechye.miramanager.ui.screens.DashboardScreen
-import com.miratechye.miramanager.ui.screens.LoginScreen
-import com.miratechye.miramanager.ui.screens.ManagerSettingsScreen
-import com.miratechye.miramanager.ui.screens.OperationsHubScreen
-import com.miratechye.miramanager.ui.screens.ReportsAuditScreen
-import com.miratechye.miramanager.ui.screens.WorkforceControlScreen
+import com.miratechye.miramanager.ui.screens.*
+import com.miratechye.miramanager.ui.theme.GoldPrimary
 import com.miratechye.miramanager.ui.theme.MiraManagerTheme
 import com.miratechye.miramanager.ui.theme.ObsidianSurface
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +34,7 @@ class MainActivity : FragmentActivity() {
                     val scope = rememberCoroutineScope()
                     var session by remember { mutableStateOf(app.sessionStore.loadSession()) }
                     var unlocked by remember { mutableStateOf(!session.biometricLockEnabled) }
-                    var currentTab by remember { mutableIntStateOf(0) }
+                    var activeRoute by remember { mutableStateOf("dashboard") }
                     var opsSubTab by remember { mutableIntStateOf(0) }
                     var branches by remember { mutableStateOf<List<BranchLiteDto>>(emptyList()) }
                     var selectedBranchId by remember { mutableStateOf(session.selectedBranchId) }
@@ -93,76 +74,116 @@ class MainActivity : FragmentActivity() {
                             }
                         )
                     } else {
+                        val bottomTabIndex = when (activeRoute) {
+                            "dashboard" -> 0
+                            "workforce", "payroll", "users_branches" -> 1
+                            "operations", "accounting" -> 2
+                            "reports", "gates_audit" -> 3
+                            "settings" -> 4
+                            else -> 0
+                        }
+
                         Scaffold(
                             containerColor = ObsidianSurface,
                             bottomBar = {
                                 NavigationBar(containerColor = ObsidianSurface) {
                                     NavigationBarItem(
-                                        selected = currentTab == 0,
-                                        onClick = { currentTab = 0 },
+                                        selected = bottomTabIndex == 0,
+                                        onClick = { activeRoute = "dashboard" },
                                         icon = { Icon(Icons.Default.Dashboard, contentDescription = null) },
                                         label = { Text("القيادة") }
                                     )
                                     NavigationBarItem(
-                                        selected = currentTab == 1,
-                                        onClick = { currentTab = 1 },
-                                        icon = { Icon(Icons.Default.VerifiedUser, contentDescription = null) },
-                                        label = { Text("الموافقات") }
+                                        selected = bottomTabIndex == 1,
+                                        onClick = { activeRoute = "workforce" },
+                                        icon = { Icon(Icons.Default.Groups, contentDescription = null) },
+                                        label = { Text("الفريق") }
                                     )
                                     NavigationBarItem(
-                                        selected = currentTab == 2,
-                                        onClick = { currentTab = 2 },
-                                        icon = { Icon(Icons.Default.Inventory2, contentDescription = null) },
+                                        selected = bottomTabIndex == 2,
+                                        onClick = { activeRoute = "operations" },
+                                        icon = { Icon(Icons.Default.AccountBalance, contentDescription = null) },
                                         label = { Text("العمليات") }
                                     )
                                     NavigationBarItem(
-                                        selected = currentTab == 3,
-                                        onClick = { currentTab = 3 },
+                                        selected = bottomTabIndex == 3,
+                                        onClick = { activeRoute = "reports" },
                                         icon = { Icon(Icons.Default.Assessment, contentDescription = null) },
                                         label = { Text("التقارير") }
                                     )
                                     NavigationBarItem(
-                                        selected = currentTab == 4,
-                                        onClick = { currentTab = 4 },
+                                        selected = bottomTabIndex == 4,
+                                        onClick = { activeRoute = "settings" },
                                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                                         label = { Text("الإعدادات") }
                                     )
                                 }
                             }
                         ) { padding ->
-                            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-                                when (currentTab) {
-                                    0 -> DashboardScreen(
-                                        apiClient = app.apiClient,
-                                        session = session,
-                                        branches = branches,
-                                        selectedBranchId = selectedBranchId,
-                                        onSelectBranch = { b ->
-                                            selectedBranchId = b
-                                            app.sessionStore.setSelectedBranch(b)
-                                        },
-                                        onGoToApprovals = { currentTab = 1 },
-                                        onOpenOperationModule = { sub ->
-                                            opsSubTab = sub
-                                            currentTab = 2
-                                        },
-                                        onOpenReportsAudit = { currentTab = 3 }
-                                    )
-                                    1 -> WorkforceControlScreen(apiClient = app.apiClient)
-                                    2 -> OperationsHubScreen(apiClient = app.apiClient, initialSubTab = opsSubTab)
-                                    3 -> ReportsAuditScreen(apiClient = app.apiClient)
-                                    4 -> ManagerSettingsScreen(
-                                        session = session,
-                                        sessionStore = app.sessionStore,
-                                        onLogout = {
-                                            scope.launch {
-                                                withContext(Dispatchers.IO) { runCatching { app.apiClient.api.logout() } }
-                                                app.sessionStore.clearSession()
-                                                app.apiClient.updateCredentials(session.serverUrl, "")
-                                                session = app.sessionStore.loadSession()
+                            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                                if (bottomTabIndex == 1) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        FilterChip(selected = activeRoute == "workforce", onClick = { activeRoute = "workforce" }, label = { Text("الحضور والدوام", fontWeight = FontWeight.Bold) })
+                                        FilterChip(selected = activeRoute == "payroll", onClick = { activeRoute = "payroll" }, label = { Text("الرواتب", fontWeight = FontWeight.Bold) })
+                                        FilterChip(selected = activeRoute == "users_branches", onClick = { activeRoute = "users_branches" }, label = { Text("المستخدمون والفروع", fontWeight = FontWeight.Bold) })
+                                    }
+                                } else if (bottomTabIndex == 2) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        FilterChip(selected = activeRoute == "operations", onClick = { activeRoute = "operations" }, label = { Text("المبيعات والمخزون والكسر", fontWeight = FontWeight.Bold) })
+                                        FilterChip(selected = activeRoute == "accounting", onClick = { activeRoute = "accounting" }, label = { Text("المحاسبة والقيود والسندات", fontWeight = FontWeight.Bold) })
+                                    }
+                                } else if (bottomTabIndex == 3) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        FilterChip(selected = activeRoute == "reports", onClick = { activeRoute = "reports" }, label = { Text("مركز التقارير (28+)", fontWeight = FontWeight.Bold) })
+                                        FilterChip(selected = activeRoute == "gates_audit", onClick = { activeRoute = "gates_audit" }, label = { Text("البوابات وRFID والتدقيق", fontWeight = FontWeight.Bold) })
+                                    }
+                                }
+
+                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                    when (activeRoute) {
+                                        "dashboard" -> DashboardScreen(
+                                            apiClient = app.apiClient,
+                                            session = session,
+                                            branches = branches,
+                                            selectedBranchId = selectedBranchId,
+                                            onSelectBranch = { b ->
+                                                selectedBranchId = b
+                                                app.sessionStore.setSelectedBranch(b)
+                                            },
+                                            onNavigateModule = { route, sub ->
+                                                opsSubTab = sub
+                                                activeRoute = route
                                             }
-                                        }
-                                    )
+                                        )
+                                        "workforce" -> WorkforceControlScreen(apiClient = app.apiClient)
+                                        "payroll" -> PayrollScreen(api = app.apiClient.api)
+                                        "users_branches" -> UsersBranchesScreen(api = app.apiClient.api)
+                                        "operations" -> OperationsHubScreen(apiClient = app.apiClient, initialSubTab = opsSubTab)
+                                        "accounting" -> AccountingScreen(api = app.apiClient.api)
+                                        "reports" -> ReportsCenterScreen(api = app.apiClient.api)
+                                        "gates_audit" -> GatesRfidAuditScreen(api = app.apiClient.api)
+                                        "settings" -> AdminSettingsScreen(
+                                            api = app.apiClient.api,
+                                            sessionStore = app.sessionStore,
+                                            onLogout = {
+                                                scope.launch {
+                                                    withContext(Dispatchers.IO) { runCatching { app.apiClient.api.logout() } }
+                                                    app.sessionStore.clearSession()
+                                                    app.apiClient.updateCredentials(session.serverUrl, "")
+                                                    session = app.sessionStore.loadSession()
+                                                }
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
