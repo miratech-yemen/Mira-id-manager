@@ -200,9 +200,9 @@ fun LoginScreen(
                                 val resolvedBranch = (body?.branchId?.takeIf { it > 0 } ?: user?.branchId?.takeIf { it > 0 })
 val token = (body?.token ?: body?.data?.token).orEmpty().trim()
                                 val user = body?.data
-
                                 if (resp?.isSuccessful == true && token.isNotBlank()) {
-                                    apiClient.updateCredentials(cleanUrl, token, resolvedBranch ?: 0)
+                                    val resolvedBranch = body?.branchId?.takeIf { it > 0 } ?: user?.branchId?.takeIf { it > 0 }
+                                    apiClient.updateCredentials(cleanUrl, token, resolvedBranch)
                                     val permResp = withContext(Dispatchers.IO) {
                                         runCatching { apiClient.api.getMyPermissions() }.getOrNull()?.body()
                                     }
@@ -220,7 +220,7 @@ val token = (body?.token ?: body?.data?.token).orEmpty().trim()
                                         apiClient.updateCredentials(cleanUrl, "")
                                         errorMsg = "هذا الحساب لا يملك صلاحية إدارية من الخادم للدخول إلى تطبيق المدير."
                                     } else {
-                                        val finalBranch = permResp?.data?.branchId ?: resolvedBranch ?: 0
+                                        val finalBranch = permResp?.data?.branchId ?: resolvedBranch
                                         sessionStore.saveSession(
                                             token = token,
                                             username = (user?.username ?: body?.username)?.ifBlank { username.trim() } ?: username.trim(),
@@ -230,6 +230,7 @@ val token = (body?.token ?: body?.data?.token).orEmpty().trim()
                                             branchId = finalBranch
                                         )
                                         onLoginSuccess(sessionStore.loadSession())
+                                    }
                                     }
                                 } else {
                                     val errBody = runCatching { resp?.errorBody()?.string() }.getOrNull()
