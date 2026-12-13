@@ -8,7 +8,7 @@ data class ManagerSession(
     val username: String = "",
     val displayName: String = "",
     val roleName: String = "",
-    val serverUrl: String = "https://jewelry.ibreg.org/api/v1",
+    val serverUrl: String = "https://jewelry.ibreg.org",
     val selectedBranchId: Int? = null,
     val biometricLockEnabled: Boolean = false
 ) {
@@ -20,13 +20,13 @@ class ManagerSessionStore(context: Context) {
 
     fun loadSession(): ManagerSession {
         val branchRaw = prefs.getInt("branch_id", -1)
+        val rawUrl = prefs.getString("server_url", "https://jewelry.ibreg.org") ?: "https://jewelry.ibreg.org"
         return ManagerSession(
             token = prefs.getString("token", "").orEmpty(),
             username = prefs.getString("username", "").orEmpty(),
             displayName = prefs.getString("display_name", "").orEmpty(),
             roleName = prefs.getString("role_name", "").orEmpty(),
-            serverUrl = prefs.getString("server_url", "https://jewelry.ibreg.org/api/v1")
-                ?: "https://jewelry.ibreg.org/api/v1",
+            serverUrl = rawUrl.removeSuffix("/api/v1").trimEnd('/'),
             selectedBranchId = if (branchRaw > 0) branchRaw else null,
             biometricLockEnabled = prefs.getBoolean("biometric_lock", false)
         )
@@ -45,7 +45,7 @@ class ManagerSessionStore(context: Context) {
             .putString("username", username)
             .putString("display_name", displayName)
             .putString("role_name", roleName)
-            .putString("server_url", serverUrl.trimEnd('/'))
+            .putString("server_url", serverUrl.removeSuffix("/api/v1").trimEnd('/'))
             .putInt("branch_id", branchId ?: -1)
             .apply()
     }
@@ -59,7 +59,7 @@ class ManagerSessionStore(context: Context) {
     }
 
     fun clearSession() {
-        val srv = prefs.getString("server_url", "https://jewelry.ibreg.org/api/v1")
+        val srv = prefs.getString("server_url", "https://jewelry.ibreg.org")
         prefs.edit().clear().putString("server_url", srv).apply()
     }
 

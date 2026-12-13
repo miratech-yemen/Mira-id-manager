@@ -7,9 +7,9 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-class ManagerApiClient(initialBaseUrl: String = "https://jewelry.ibreg.org/api/v1") {
+class ManagerApiClient(initialBaseUrl: String = "https://jewelry.ibreg.org") {
     @Volatile
-    private var baseUrl: String = normalizeBaseUrl(initialBaseUrl)
+    private var baseUrl: String = normalizeRootUrl(initialBaseUrl)
 
     @Volatile
     private var token: String = ""
@@ -22,7 +22,7 @@ class ManagerApiClient(initialBaseUrl: String = "https://jewelry.ibreg.org/api/v
         private set
 
     fun updateCredentials(newBaseUrl: String, newToken: String, selectedBranchId: Int? = null) {
-        val norm = normalizeBaseUrl(newBaseUrl)
+        val norm = normalizeRootUrl(newBaseUrl)
         token = newToken.trim()
         branchId = selectedBranchId
         if (norm != baseUrl) {
@@ -31,9 +31,11 @@ class ManagerApiClient(initialBaseUrl: String = "https://jewelry.ibreg.org/api/v
         }
     }
 
-    private fun normalizeBaseUrl(raw: String): String {
-        val trimmed = raw.trim().trimEnd('/')
-        return if (trimmed.endsWith("/")) trimmed else "$trimmed/"
+    private fun normalizeRootUrl(raw: String): String {
+        var trimmed = raw.trim().trimEnd('/')
+        if (trimmed.endsWith("/api/v1")) trimmed = trimmed.removeSuffix("/api/v1")
+        if (trimmed.endsWith("/api/mira/v2")) trimmed = trimmed.removeSuffix("/api/mira/v2")
+        return "$trimmed/"
     }
 
     private fun buildService(url: String): ManagerApiService {

@@ -65,9 +65,14 @@ data class OrgProfileResponse(
 data class OrgProfileDto(
     @SerializedName("name_ar") val nameAr: String = "",
     @SerializedName("name_en") val nameEn: String = "",
+    val phone: String? = null,
+    val email: String? = null,
+    val address: String? = null,
+    @SerializedName("tax_number") val taxNumber: String? = null,
     val tagline: String? = null,
     @SerializedName("plan_name") val planName: String? = null,
     @SerializedName("subscription_status") val subscriptionStatus: String? = null,
+    @SerializedName("valid_until") val validUntil: String? = null,
     @SerializedName("logo_url") val logoUrl: String? = null,
     val logo: String? = null
 ) {
@@ -81,6 +86,18 @@ data class OrgProfileDto(
 data class DashboardResponse(
     val success: Boolean = false,
     val data: Map<String, Any>? = null
+)
+
+data class GoldRatesResponse(
+    val success: Boolean = false,
+    val data: GoldRatesData? = null
+)
+
+data class GoldRatesData(
+    val currency: String = "USD",
+    @SerializedName("local_currency") val localCurrency: String = "YER",
+    @SerializedName("exchange_rate") val exchangeRate: Double = 0.0,
+    val rates: Map<String, Double> = emptyMap()
 )
 
 data class WorkforcePolicyResponse(
@@ -160,6 +177,101 @@ data class AttendanceSummaryDto(
     @SerializedName("total_worked_minutes") val totalWorkedMinutes: Int = 0,
     @SerializedName("total_late_minutes") val totalLateMinutes: Int = 0,
     @SerializedName("unique_employees") val uniqueEmployees: Int = 0
+)
+
+// ─── Inventory, RFID, Sales, Refunds, Purchases ─────────────────────────────
+data class ExpectedCatalogResponse(
+    val success: Boolean = false,
+    val items: List<CatalogItemDto> = emptyList(),
+    val data: List<CatalogItemDto> = emptyList()
+) {
+    fun resolvedItems(): List<CatalogItemDto> = items.ifEmpty { data }
+}
+
+data class CatalogItemDto(
+    val id: Int = 0,
+    @SerializedName("serial_number") val serialNumber: String = "",
+    @SerializedName("rfid_epc") val rfidEpc: String? = null,
+    @SerializedName("name_ar") val nameAr: String? = null,
+    val name: String? = null,
+    val karat: String? = null,
+    @SerializedName("jewelry_category") val jewelryCategory: String? = null,
+    @SerializedName("current_location") val currentLocation: String? = null,
+    @SerializedName("net_weight_grams") val netWeightGrams: Double = 0.0,
+    val status: String? = null
+)
+
+data class InventorySessionsResponse(
+    val success: Boolean = false,
+    val sessions: List<InventorySessionDto> = emptyList(),
+    val data: List<InventorySessionDto> = emptyList()
+) {
+    fun resolvedSessions(): List<InventorySessionDto> = sessions.ifEmpty { data }
+}
+
+data class InventorySessionDto(
+    val id: Int = 0,
+    val location: String = "",
+    val status: String = "active",
+    @SerializedName("expected_count") val expectedCount: Int = 0,
+    @SerializedName("found_count") val foundCount: Int = 0,
+    val accuracy: Double = 0.0,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class RfidTagStatsResponse(
+    val success: Boolean = false,
+    val data: Map<String, Any>? = null
+)
+
+data class GateMonitorResponse(
+    val success: Boolean = false,
+    val readers: List<Map<String, Any>> = emptyList(),
+    val alerts: List<Map<String, Any>> = emptyList()
+)
+
+data class PosSalesResponse(
+    val success: Boolean = false,
+    val sales: List<PosSaleDto> = emptyList(),
+    val data: List<PosSaleDto> = emptyList()
+) {
+    fun resolvedSales(): List<PosSaleDto> = sales.ifEmpty { data }
+}
+
+data class PosSaleDto(
+    val id: Int = 0,
+    @SerializedName("sale_number") val saleNumber: String = "",
+    @SerializedName("customer_name") val customerName: String? = null,
+    @SerializedName("final_amount_usd") val finalAmountUsd: Double = 0.0,
+    @SerializedName("final_amount_local") val finalAmountLocal: Double = 0.0,
+    val status: String = "completed",
+    @SerializedName("cashier_name") val cashierName: String? = null,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class PendingEncodingResponse(
+    val success: Boolean = false,
+    val items: List<CatalogItemDto> = emptyList(),
+    val data: List<CatalogItemDto> = emptyList()
+) {
+    fun resolvedItems(): List<CatalogItemDto> = items.ifEmpty { data }
+}
+
+data class PurchasesListResponse(
+    val success: Boolean = false,
+    val purchases: List<PurchaseDto> = emptyList(),
+    val data: List<PurchaseDto> = emptyList()
+) {
+    fun resolvedPurchases(): List<PurchaseDto> = purchases.ifEmpty { data }
+}
+
+data class PurchaseDto(
+    val id: Int = 0,
+    @SerializedName("supplier_name") val supplierName: String? = null,
+    @SerializedName("total_weight") val totalWeight: Double = 0.0,
+    @SerializedName("total_amount_usd") val totalAmountUsd: Double = 0.0,
+    val status: String? = null,
+    @SerializedName("created_at") val createdAt: String? = null
 )
 
 data class GenericActionResponse(

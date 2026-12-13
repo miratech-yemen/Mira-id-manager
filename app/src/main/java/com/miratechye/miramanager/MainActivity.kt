@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Icon
@@ -29,12 +30,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.fragment.app.FragmentActivity
 import com.miratechye.miramanager.core.network.BranchLiteDto
 import com.miratechye.miramanager.core.security.BiometricUnlockHelper
-import com.miratechye.miramanager.ui.screens.AttendanceLogsScreen
 import com.miratechye.miramanager.ui.screens.DashboardScreen
 import com.miratechye.miramanager.ui.screens.LoginScreen
 import com.miratechye.miramanager.ui.screens.ManagerSettingsScreen
+import com.miratechye.miramanager.ui.screens.OperationsHubScreen
+import com.miratechye.miramanager.ui.screens.ReportsAuditScreen
 import com.miratechye.miramanager.ui.screens.WorkforceControlScreen
-import com.miratechye.miramanager.ui.theme.GoldPrimary
 import com.miratechye.miramanager.ui.theme.MiraManagerTheme
 import com.miratechye.miramanager.ui.theme.ObsidianSurface
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,7 @@ class MainActivity : FragmentActivity() {
                     var session by remember { mutableStateOf(app.sessionStore.loadSession()) }
                     var unlocked by remember { mutableStateOf(!session.biometricLockEnabled) }
                     var currentTab by remember { mutableIntStateOf(0) }
+                    var opsSubTab by remember { mutableIntStateOf(0) }
                     var branches by remember { mutableStateOf<List<BranchLiteDto>>(emptyList()) }
                     var selectedBranchId by remember { mutableStateOf(session.selectedBranchId) }
 
@@ -110,12 +112,18 @@ class MainActivity : FragmentActivity() {
                                     NavigationBarItem(
                                         selected = currentTab == 2,
                                         onClick = { currentTab = 2 },
-                                        icon = { Icon(Icons.Default.Assessment, contentDescription = null) },
-                                        label = { Text("التقارير") }
+                                        icon = { Icon(Icons.Default.Inventory2, contentDescription = null) },
+                                        label = { Text("العمليات") }
                                     )
                                     NavigationBarItem(
                                         selected = currentTab == 3,
                                         onClick = { currentTab = 3 },
+                                        icon = { Icon(Icons.Default.Assessment, contentDescription = null) },
+                                        label = { Text("التقارير") }
+                                    )
+                                    NavigationBarItem(
+                                        selected = currentTab == 4,
+                                        onClick = { currentTab = 4 },
                                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                                         label = { Text("الإعدادات") }
                                     )
@@ -133,11 +141,17 @@ class MainActivity : FragmentActivity() {
                                             selectedBranchId = b
                                             app.sessionStore.setSelectedBranch(b)
                                         },
-                                        onGoToApprovals = { currentTab = 1 }
+                                        onGoToApprovals = { currentTab = 1 },
+                                        onOpenOperationModule = { sub ->
+                                            opsSubTab = sub
+                                            currentTab = 2
+                                        },
+                                        onOpenReportsAudit = { currentTab = 3 }
                                     )
                                     1 -> WorkforceControlScreen(apiClient = app.apiClient)
-                                    2 -> AttendanceLogsScreen(apiClient = app.apiClient)
-                                    3 -> ManagerSettingsScreen(
+                                    2 -> OperationsHubScreen(apiClient = app.apiClient, initialSubTab = opsSubTab)
+                                    3 -> ReportsAuditScreen(apiClient = app.apiClient)
+                                    4 -> ManagerSettingsScreen(
                                         session = session,
                                         sessionStore = app.sessionStore,
                                         onLogout = {

@@ -5,15 +5,14 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,11 +21,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.PendingActions
+import androidx.compose.material.icons.filled.PointOfSale
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +60,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.miratechye.miramanager.core.network.BranchLiteDto
+import com.miratechye.miramanager.core.network.GoldRatesData
 import com.miratechye.miramanager.core.network.ManagerApiClient
 import com.miratechye.miramanager.core.network.OrgProfileDto
 import com.miratechye.miramanager.core.network.WorkforceLeaveDto
@@ -67,6 +72,7 @@ import com.miratechye.miramanager.ui.theme.GoldPrimary
 import com.miratechye.miramanager.ui.theme.ObsidianCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 @Composable
 fun DashboardScreen(
@@ -75,7 +81,9 @@ fun DashboardScreen(
     branches: List<BranchLiteDto>,
     selectedBranchId: Int?,
     onSelectBranch: (Int?) -> Unit,
-    onGoToApprovals: () -> Unit
+    onGoToApprovals: () -> Unit,
+    onOpenOperationModule: (Int) -> Unit,
+    onOpenReportsAudit: () -> Unit
 ) {
     var refreshTick by remember { mutableIntStateOf(0) }
     var isLoading by remember { mutableStateOf(true) }
@@ -83,7 +91,9 @@ fun DashboardScreen(
     var logoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var wfPolicy by remember { mutableStateOf<WorkforcePolicyResponse?>(null) }
     var pendingLeaves by remember { mutableStateOf<List<WorkforceLeaveDto>>(emptyList()) }
-    var dashboardData by remember { mutableStateOf<Map<String, Any>>(emptyMap()) }
+    var goldRates by remember { mutableStateOf<GoldRatesData?>(null) }
+    var catalogCount by remember { mutableIntStateOf(0) }
+    var salesCount by remember { mutableIntStateOf(0) }
     var branchMenuExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(refreshTick, selectedBranchId) {
@@ -97,14 +107,16 @@ fun DashboardScreen(
                         .getOrNull()?.let { logoBitmap = it }
                 }
             }
-            runCatching { apiClient.api.getDashboard() }.getOrNull()?.body()?.data?.let { d ->
-                dashboardData = d
-            }
-            runCatching { apiClient.api.getWorkforcePolicy() }.getOrNull()?.body()?.let { wf ->
-                wfPolicy = wf
-            }
+            runCatching { apiClient.api.getGoldRates() }.getOrNull()?.body()?.data?.let { gr -> goldRates = gr }
+            runCatching { apiClient.api.getWorkforcePolicy() }.getOrNull()?.body()?.let { wf -> wfPolicy = wf }
             runCatching { apiClient.api.getWorkforceLeaves() }.getOrNull()?.body()?.let { lv ->
                 pendingLeaves = lv.leaves.filter { it.status == "pending" }
+            }
+            runCatching { apiClient.api.getExpectedCatalog() }.getOrNull()?.body()?.let {
+                if (it.success) catalogCount = it.resolvedItems().size
+            }
+            runCatching { apiClient.api.getPosSales() }.getOrNull()?.body()?.let {
+                if (it.success) salesCount = it.resolvedSales().size
             }
         }
         isLoading = false
@@ -138,20 +150,12 @@ fun DashboardScreen(
                             modifier = Modifier.weight(1f)
                         ) {
                             Box(
-                                modifier = Modifier
-                                    .size(50.dp)
-                                    .clip(CircleShape)
-                                    .background(GoldPrimary.copy(alpha = 0.16f)),
+                                modifier = Modifier.size(50.dp).clip(CircleShape).background(GoldPrimary.copy(alpha = 0.16f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 val bmp = logoBitmap
                                 if (bmp != null) {
-                                    Image(
-                                        bitmap = bmp.asImageBitmap(),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize().clip(CircleShape)
-                                    )
+                                    Image(bitmap = bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
                                 } else {
                                     Icon(Icons.Default.Business, contentDescription = null, tint = GoldPrimary, modifier = Modifier.size(28.dp))
                                 }
@@ -171,11 +175,8 @@ fun DashboardScreen(
                             }
                         }
                         IconButton(onClick = { refreshTick++ }) {
-                            if (isLoading) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = GoldPrimary, strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Default.Refresh, contentDescription = "تحديث", tint = GoldPrimary)
-                            }
+                            if (isLoading) CircularProgressIndicator(modifier = Modifier.size(20.dp), color = GoldPrimary, strokeWidth = 2.dp)
+                            else Icon(Icons.Default.Refresh, contentDescription = "تحديث", tint = GoldPrimary)
                         }
                     }
 
@@ -190,19 +191,10 @@ fun DashboardScreen(
                             ) {
                                 Text("نطاق الفرع: $currentBranchName", color = GoldPrimary, fontWeight = FontWeight.Bold)
                             }
-                            DropdownMenu(
-                                expanded = branchMenuExpanded,
-                                onDismissRequest = { branchMenuExpanded = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("جميع الفروع المصرح بها") },
-                                    onClick = { branchMenuExpanded = false; onSelectBranch(null) }
-                                )
+                            DropdownMenu(expanded = branchMenuExpanded, onDismissRequest = { branchMenuExpanded = false }) {
+                                DropdownMenuItem(text = { Text("جميع الفروع المصرح بها") }, onClick = { branchMenuExpanded = false; onSelectBranch(null) })
                                 branches.forEach { br ->
-                                    DropdownMenuItem(
-                                        text = { Text(br.nameAr ?: br.name) },
-                                        onClick = { branchMenuExpanded = false; onSelectBranch(br.id) }
-                                    )
+                                    DropdownMenuItem(text = { Text(br.nameAr ?: br.name) }, onClick = { branchMenuExpanded = false; onSelectBranch(br.id) })
                                 }
                             }
                         }
@@ -211,87 +203,66 @@ fun DashboardScreen(
             }
         }
 
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                KpiCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Default.PendingActions,
-                    label = "طلبات بانتظار القرار",
-                    value = "${pendingLeaves.size}",
-                    accent = if (pendingLeaves.isNotEmpty()) AmberWarn else EmeraldOk
-                )
-                KpiCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Default.AccessTime,
-                    label = "تمديدات نشطة الآن",
-                    value = "$activeExtensionsCount",
-                    accent = if (activeExtensionsCount > 0) EmeraldOk else GoldPrimary
-                )
-            }
-        }
-
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                KpiCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Default.Groups,
-                    label = "الموظفون",
-                    value = "$totalUsersCount",
-                    accent = GoldPrimary
-                )
-                KpiCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Default.VerifiedUser,
-                    label = "الأجهزة المربوطة",
-                    value = "$boundDevicesCount",
-                    accent = EmeraldOk
-                )
-            }
-        }
-
-        item {
-            val policyActive = wfPolicy?.policy?.enabled == true
-            Surface(
-                color = ObsidianCard,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, (if (policyActive) EmeraldOk else AmberWarn).copy(alpha = 0.35f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (policyActive) "نظام الحضور والدوام الذكي مفعّل" else "نظام الحضور والدوام معطّل حالياً",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (policyActive) EmeraldOk else AmberWarn
-                        )
-                        Text(
-                            text = if (policyActive) "نطاق الموقع والدوام يخضع لقراراتك في تبويب الإدارة" else "التطبيق يعمل بحرية كاملة للموظفين",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+        goldRates?.let { gr ->
+            item {
+                Surface(color = ObsidianCard, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.25f)), modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        val r24 = gr.rates["24K"] ?: gr.rates["24"] ?: 0.0
+                        val r21 = gr.rates["21K"] ?: gr.rates["21"] ?: 0.0
+                        val r18 = gr.rates["18K"] ?: gr.rates["18"] ?: 0.0
+                        Text("24K: $${String.format(Locale.US, "%.2f", r24)}", color = GoldPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                        Text("21K: $${String.format(Locale.US, "%.2f", r21)}", color = GoldPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                        Text("18K: $${String.format(Locale.US, "%.2f", r18)}", color = GoldPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                     }
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = if (policyActive) EmeraldOk else AmberWarn
-                    )
+                }
+            }
+        }
+
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KpiCard(Modifier.weight(1f), Icons.Default.PendingActions, "طلبات بانتظار القرار", "${pendingLeaves.size}", if (pendingLeaves.isNotEmpty()) AmberWarn else EmeraldOk)
+                KpiCard(Modifier.weight(1f), Icons.Default.AccessTime, "تمديدات نشطة", "$activeExtensionsCount", if (activeExtensionsCount > 0) EmeraldOk else GoldPrimary)
+            }
+        }
+
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KpiCard(Modifier.weight(1f), Icons.Default.Inventory2, "القطع بالمخزون", "$catalogCount", GoldPrimary)
+                KpiCard(Modifier.weight(1f), Icons.Default.PointOfSale, "فواتير المبيعات", "$salesCount", EmeraldOk)
+            }
+        }
+
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KpiCard(Modifier.weight(1f), Icons.Default.Groups, "الموظفون", "$totalUsersCount", GoldPrimary)
+                KpiCard(Modifier.weight(1f), Icons.Default.VerifiedUser, "الأجهزة المربوطة", "$boundDevicesCount", EmeraldOk)
+            }
+        }
+
+        item {
+            Text("وحدات التحكم السريع", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = GoldPrimary)
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModuleShortcutCard(Modifier.weight(1f), Icons.Default.Inventory2, "المخزون والقطع") { onOpenOperationModule(0) }
+                    ModuleShortcutCard(Modifier.weight(1f), Icons.Default.PointOfSale, "المبيعات والمرتجعات") { onOpenOperationModule(1) }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModuleShortcutCard(Modifier.weight(1f), Icons.Default.Sensors, "مراقبة RFID والجرد") { onOpenOperationModule(3) }
+                    ModuleShortcutCard(Modifier.weight(1f), Icons.Default.QrCode2, "التكويد والمشتريات") { onOpenOperationModule(4) }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModuleShortcutCard(Modifier.weight(1f), Icons.Default.CheckCircle, "الموافقات والسياسة") { onGoToApprovals() }
+                    ModuleShortcutCard(Modifier.weight(1f), Icons.Default.Assessment, "التقارير والتدقيق") { onOpenReportsAudit() }
                 }
             }
         }
 
         if (pendingLeaves.isNotEmpty()) {
             item {
-                Text(
-                    text = "طلبات عاجلة بانتظار موافقة الخادم وقرارك",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = AmberWarn
-                )
+                Text("طلبات عاجلة بانتظار قرارك", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = AmberWarn)
             }
             items(pendingLeaves.take(5)) { lv ->
                 Surface(
@@ -300,20 +271,10 @@ fun DashboardScreen(
                     border = BorderStroke(1.dp, AmberWarn.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(lv.userName ?: "موظف #${lv.userId}", fontWeight = FontWeight.Bold, color = GoldPrimary)
-                            val typeLabel = when (lv.type) {
-                                "extension" -> "تمديد دوام (${Math.round((lv.hours ?: 0.5) * 60)} د)"
-                                "permission" -> "استئذان"
-                                "sick" -> "إجازة مرضية"
-                                else -> "إجازة"
-                            }
-                            Text("$typeLabel • ${lv.reason}", style = MaterialTheme.typography.bodySmall)
+                            Text(lv.reason, style = MaterialTheme.typography.bodySmall)
                         }
                         Button(
                             onClick = onGoToApprovals,
@@ -330,23 +291,27 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun KpiCard(
-    modifier: Modifier = Modifier,
-    icon: ImageVector,
-    label: String,
-    value: String,
-    accent: Color
-) {
-    Surface(
-        color = ObsidianCard,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.30f)),
-        modifier = modifier
-    ) {
+private fun KpiCard(modifier: Modifier = Modifier, icon: ImageVector, label: String, value: String, accent: Color) {
+    Surface(color = ObsidianCard, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, accent.copy(alpha = 0.30f)), modifier = modifier) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
             Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = accent)
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ModuleShortcutCard(modifier: Modifier = Modifier, icon: ImageVector, title: String, onClick: () -> Unit) {
+    Surface(
+        color = ObsidianCard,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.25f)),
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(icon, contentDescription = null, tint = GoldPrimary, modifier = Modifier.size(20.dp))
+            Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
     }
 }
