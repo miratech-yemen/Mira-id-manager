@@ -252,7 +252,7 @@ fun LoginScreen(
                                                 ?.ifBlank { "مدير" }
                                                 ?: "مدير",
                                             serverUrl = cleanUrl,
-                                            branchId = permResp?.data?.branchId
+                                            branchId = permResp?.data?.branches?.firstOrNull()?.id
                                         )
                                         onLoginSuccess(sessionStore.loadSession())
                                     }
