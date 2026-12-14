@@ -46,8 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.miratechye.miramanager.core.network.ManagerApiClient
 import com.miratechye.miramanager.core.network.LoginRequest
+import com.miratechye.miramanager.core.network.ManagerApiClient
 import com.miratechye.miramanager.core.security.ManagerSession
 import com.miratechye.miramanager.core.security.ManagerSessionStore
 import com.miratechye.miramanager.ui.theme.CrimsonErr
@@ -58,6 +58,7 @@ import com.miratechye.miramanager.ui.theme.ObsidianSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 @Composable
 fun LoginScreen(
@@ -128,18 +129,36 @@ fun LoginScreen(
                 ) {
                     OutlinedTextField(
                         value = username,
-                        onValueChange = { username = it; errorMsg = null },
+                        onValueChange = {
+                            username = it
+                            errorMsg = null
+                        },
                         label = { Text("اسم المستخدم أو البريد") },
-                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = GoldPrimary) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = null,
+                                tint = GoldPrimary
+                            )
+                        },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     OutlinedTextField(
                         value = password,
-                        onValueChange = { password = it; errorMsg = null },
+                        onValueChange = {
+                            password = it
+                            errorMsg = null
+                        },
                         label = { Text("كلمة المرور") },
-                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = GoldPrimary) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = GoldPrimary
+                            )
+                        },
                         trailingIcon = {
                             IconButton(onClick = { showPassword = !showPassword }) {
                                 Icon(
@@ -174,6 +193,7 @@ fun LoginScreen(
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
+                    }
 
                     Button(
                         enabled = !isLoading && username.isNotBlank() && password.isNotBlank(),
@@ -183,6 +203,7 @@ fun LoginScreen(
                                 errorMsg = null
                                 val cleanUrl = serverUrl.trim().trimEnd('/')
                                 apiClient.updateCredentials(cleanUrl, "")
+
                                 val res = withContext(Dispatchers.IO) {
                                     runCatching {
                                         apiClient.api.login(
@@ -194,13 +215,14 @@ fun LoginScreen(
                                         )
                                     }
                                 }
+
                                 val resp = res.getOrNull()
                                 val body = resp?.body()
                                 val token = (body?.token ?: body?.data?.token).orEmpty().trim()
                                 val user = body?.data
-                                val resolvedBranch = body?.branchId?.takeIf { it > 0 } ?: user?.branchId?.takeIf { it > 0 }
+
                                 if (resp?.isSuccessful == true && token.isNotBlank()) {
-                                    apiClient.updateCredentials(cleanUrl, token, resolvedBranch)
+                                    apiClient.updateCredentials(cleanUrl, token, null)
                                     val permResp = withContext(Dispatchers.IO) {
                                         runCatching { apiClient.api.getMyPermissions() }.getOrNull()?.body()
                                     }
@@ -218,12 +240,18 @@ fun LoginScreen(
                                         apiClient.updateCredentials(cleanUrl, "")
                                         errorMsg = "هذا الحساب لا يملك صلاحية إدارية من الخادم للدخول إلى تطبيق المدير."
                                     } else {
-                                        val finalBranch = permResp?.data?.branchId ?: resolvedBranch
+                                        val finalBranch = permResp?.data?.branchId
                                         sessionStore.saveSession(
                                             token = token,
-                                            username = (user?.username ?: body?.username)?.ifBlank { username.trim() } ?: username.trim(),
-                                            displayName = (user?.displayName ?: body?.displayName ?: user?.username ?: body?.username)?.ifBlank { username.trim() } ?: username.trim(),
-                                            roleName = (user?.role ?: body?.role)?.ifBlank { "مدير" } ?: "مدير",
+                                            username = (user?.username ?: body?.username)
+                                                ?.ifBlank { username.trim() }
+                                                ?: username.trim(),
+                                            displayName = (user?.displayName ?: body?.displayName ?: user?.username ?: body?.username)
+                                                ?.ifBlank { username.trim() }
+                                                ?: username.trim(),
+                                            roleName = (user?.role ?: body?.role)
+                                                ?.ifBlank { "مدير" }
+                                                ?: "مدير",
                                             serverUrl = cleanUrl,
                                             branchId = finalBranch
                                         )
@@ -232,20 +260,48 @@ fun LoginScreen(
                                 } else {
                                     val errBody = runCatching { resp?.errorBody()?.string() }.getOrNull()
                                     val parsedErr = runCatching {
-                                        if (!errBody.isNullOrBlank()) org.json.JSONObject(errBody).optString("message").takeIf { it.isNotBlank() } else null
+                                        if (!errBody.isNullOrBlank()) {
+                                            JSONObject(errBody).optString("message").takeIf { it.isNotBlank() }
+                                        } else {
+                                            null
+                                        }
                                     }.getOrNull()
-                                    errorMsg = body?.message ?: parsedErr ?: res.exceptionOrNull()?.message ?: "تعذر تسجيل الدخول — تحقق من البيانات"
+                                    errorMsg = body?.message
+                                        ?: parsedErr
+                                        ?: res.exceptionOrNull()?.message
+                                        ?: "تعذر تسجيل الدخول — تحقق من البيانات"
                                 }
                                 isLoading = false
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = Color(0xFF0A101D)),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = GoldPrimary,
+                            contentColor = Color(0xFF0A101D)
+                        ),
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().height(50.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
                     ) {
                         if (isLoading) {
-                            CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color(0xFF0A101D), strokeWidth = 2.5.dp)
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = Color(0xFF0A101D),
+                                strokeWidth = 2.5.dp
+                            )
                         } else {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text("دخول المدير الآمن", fontWeight = FontWeight.Bold)
                             }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
