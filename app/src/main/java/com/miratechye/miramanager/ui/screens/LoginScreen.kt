@@ -240,7 +240,6 @@ fun LoginScreen(
                                         apiClient.updateCredentials(cleanUrl, "")
                                         errorMsg = "هذا الحساب لا يملك صلاحية إدارية من الخادم للدخول إلى تطبيق المدير."
                                     } else {
-                                        val finalBranch = permResp?.data?.branchId
                                         sessionStore.saveSession(
                                             token = token,
                                             username = (user?.username ?: body?.username)
@@ -253,7 +252,7 @@ fun LoginScreen(
                                                 ?.ifBlank { "مدير" }
                                                 ?: "مدير",
                                             serverUrl = cleanUrl,
-                                            branchId = finalBranch
+                                            branchId = permResp?.data?.branchId
                                         )
                                         onLoginSuccess(sessionStore.loadSession())
                                     }
