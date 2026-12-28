@@ -141,6 +141,11 @@ class MainActivity : FragmentActivity() {
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         FilterChip(
+                                            selected = activeRoute == "custody_rotation",
+                                            onClick = { activeRoute = "custody_rotation" },
+                                            label = { Text("العُهد والتدوير", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                                        )
+                                        FilterChip(
                                             selected = activeRoute == "operations",
                                             onClick = { activeRoute = "operations" },
                                             label = { Text("المبيعات والمخزون", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
@@ -149,11 +154,6 @@ class MainActivity : FragmentActivity() {
                                             selected = activeRoute == "accounting",
                                             onClick = { activeRoute = "accounting" },
                                             label = { Text("المحاسبة والقيود", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-                                        )
-                                        FilterChip(
-                                            selected = activeRoute == "custody_rotation",
-                                            onClick = { activeRoute = "custody_rotation" },
-                                            label = { Text("تدوير العُهد", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                                         )
                                     }
                                 } else if (bottomTabIndex == 3) {

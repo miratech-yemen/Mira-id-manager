@@ -275,7 +275,7 @@ fun CustodyRotationScreen(api: ManagerApiService) {
                         color = TextPrimary
                     )
                     Text(
-                        "الوردية الحالية: ${shiftLabelAr(activeShift)} • $shiftDate",
+                        "الوردية الحالية: ${shiftLabelAr(activeShift)} • \u200E$shiftDate",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextMuted
                     )
@@ -419,7 +419,13 @@ fun CustodyRotationScreen(api: ManagerApiService) {
                             onClick = { shiftName = k },
                             label = {
                                 val mark = if (k == activeShift) " • الآن" else ""
-                                Text("$label$mark", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "$label$mark",
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             },
                             modifier = Modifier.weight(1f)
                         )
@@ -897,9 +903,9 @@ fun CustodyRotationScreen(api: ManagerApiService) {
                         color = TextMuted
                     )
                     listOf(
-                        Triple("shift", "الوردية الحالية فقط", "${shiftLabelAr(if (shiftName == "all") "morning" else shiftName)} • $shiftDate"),
-                        Triple("day", "اليوم كامل", "صباحية + مسائية • $shiftDate"),
-                        Triple("range", "أسبوع كامل (7 أيام)", "من $shiftDate إلى ${shiftDateByDays(shiftDate, 6)}")
+                        Triple("shift", "الوردية الحالية فقط", "${shiftLabelAr(if (shiftName == "all") "morning" else shiftName)} • \u200E$shiftDate"),
+                        Triple("day", "اليوم كامل", "صباحية + مسائية • \u200E$shiftDate"),
+                        Triple("range", "أسبوع كامل (7 أيام)", "من \u200E$shiftDate إلى \u200E${shiftDateByDays(shiftDate, 6)}")
                     ).forEach { (mode, title, desc) ->
                         val selected = autoGenMode == mode
                         Surface(

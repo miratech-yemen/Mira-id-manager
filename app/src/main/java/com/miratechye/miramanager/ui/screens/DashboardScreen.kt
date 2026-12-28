@@ -87,16 +87,21 @@ fun DashboardScreen(
 
     data class HubTile(val title: String, val sub: String, val icon: ImageVector, val color: Color, val route: String, val subTab: Int = 0)
     val modules = listOf(
-        HubTile("الحضور والتمديد", "الموافقات والنطاق", Icons.Default.Fingerprint, GoldPrimary, "workforce"),
-        HubTile("الرواتب والمستحقات", "العقود والمسير", Icons.Default.Payments, EmeraldOk, "payroll"),
-        HubTile("المستخدمون والفروع", "الصلاحيات والتراخيص", Icons.Default.ManageAccounts, AmberWarn, "users_branches"),
-        HubTile("المحاسبة والقيود", "الدليل والسندات", Icons.Default.AccountBalance, GoldPrimary, "accounting"),
+        // الصف 1 — نبض الصالة اليومي
+        HubTile("العُهد والتدوير", "الورديات والاستلام والتسليم", Icons.Default.SwapHoriz, GoldPrimary, "custody_rotation"),
         HubTile("المبيعات والمرتجعات", "الفواتير والاسترجاع", Icons.Default.PointOfSale, EmeraldOk, "operations", 0),
+        // الصف 2 — الذهب والأمن
         HubTile("المخزون والجرد", "القطع والجلسات", Icons.Default.Inventory2, GoldPrimary, "operations", 1),
-        HubTile("المشتريات والكسر", "الفواتير والحاسبة", Icons.Default.ShoppingBag, AmberWarn, "operations", 2),
-        HubTile("مركز التقارير", "28+ تقرير تحليلي", Icons.Default.Assessment, EmeraldOk, "reports"),
         HubTile("البوابات وRFID", "الأمن والتدقيق", Icons.Default.Security, CrimsonErr, "gates_audit"),
-        HubTile("الإعدادات والذهب", "الجهة والربط ERP", Icons.Default.Settings, GoldPrimary, "settings")
+        // الصف 3 — الحركة اليومية
+        HubTile("المشتريات والكسر", "الفواتير والحاسبة", Icons.Default.ShoppingBag, AmberWarn, "operations", 2),
+        HubTile("المحاسبة والقيود", "الدليل والسندات", Icons.Default.AccountBalance, GoldPrimary, "accounting"),
+        // الصف 4 — الفريق والإدارة
+        HubTile("الحضور والتمديد", "الموافقات والنطاق", Icons.Default.Fingerprint, GoldPrimary, "workforce"),
+        HubTile("المستخدمون والفروع", "الصلاحيات والتراخيص", Icons.Default.ManageAccounts, AmberWarn, "users_branches"),
+        // الصف 5 — المراجعة والرواتب
+        HubTile("الرواتب والمستحقات", "العقود والمسير", Icons.Default.Payments, EmeraldOk, "payroll"),
+        HubTile("مركز التقارير", "+28 تقرير تحليلي", Icons.Default.Assessment, EmeraldOk, "reports")
     )
 
     LazyColumn(
@@ -163,10 +168,10 @@ fun DashboardScreen(
 
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DashKpi(Modifier.weight(1f), "طلبات معلقة", "${pendingLeaves.size}", if (pendingLeaves.isNotEmpty()) AmberWarn else EmeraldOk)
-                DashKpi(Modifier.weight(1f), "الفواتير", "$salesCount", EmeraldOk)
-                DashKpi(Modifier.weight(1f), "المخزون", "$catalogCount", GoldPrimary)
-                DashKpi(Modifier.weight(1f), "البوابات", "$gatesCount", EmeraldOk)
+                DashKpi(Modifier.weight(1f), "طلبات معلقة", "${pendingLeaves.size}", if (pendingLeaves.isNotEmpty()) AmberWarn else EmeraldOk) { onNavigateModule("workforce", 0) }
+                DashKpi(Modifier.weight(1f), "الفواتير", "$salesCount", EmeraldOk) { onNavigateModule("operations", 0) }
+                DashKpi(Modifier.weight(1f), "المخزون", "$catalogCount", GoldPrimary) { onNavigateModule("operations", 1) }
+                DashKpi(Modifier.weight(1f), "البوابات", "$gatesCount", EmeraldOk) { onNavigateModule("gates_audit", 0) }
             }
         }
 
@@ -178,11 +183,15 @@ fun DashboardScreen(
                     border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.30f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("عيار 24: ${gr.rate24k}", fontWeight = FontWeight.Bold, color = GoldPrimary, style = MaterialTheme.typography.labelMedium)
-                        Text("22K: ${gr.rate22k}", color = TextMuted, style = MaterialTheme.typography.labelSmall)
-                        Text("21K: ${gr.rate21k}", color = EmeraldOk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-                        Text("18K: ${gr.rate18k}", color = TextMuted, style = MaterialTheme.typography.labelSmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GoldRateChip(Modifier.weight(1f), "24K", gr.rate24k, GoldPrimary)
+                        GoldRateChip(Modifier.weight(1f), "22K", gr.rate22k, TextPrimary)
+                        GoldRateChip(Modifier.weight(1f), "21K", gr.rate21k, EmeraldOk)
+                        GoldRateChip(Modifier.weight(1f), "18K", gr.rate18k, TextMuted)
                     }
                 }
             }
@@ -215,16 +224,30 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun DashKpi(modifier: Modifier, label: String, value: String, color: Color) {
+private fun DashKpi(modifier: Modifier, label: String, value: String, color: Color, onClick: () -> Unit = {}) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.clickable { onClick() },
         color = color.copy(alpha = 0.12f),
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, color.copy(alpha = 0.35f))
     ) {
         Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(value, fontWeight = FontWeight.ExtraBold, color = color, style = MaterialTheme.typography.titleMedium)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = TextMuted, maxLines = 1)
         }
+    }
+}
+
+@Composable
+private fun GoldRateChip(modifier: Modifier, karat: String, rate: Double, color: Color) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(karat, style = MaterialTheme.typography.labelSmall, color = TextMuted, maxLines = 1)
+        Text(
+            String.format(Locale.US, "%.2f", rate),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = color,
+            maxLines = 1
+        )
     }
 }
