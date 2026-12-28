@@ -3,6 +3,8 @@ package com.miratechye.miramanager
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -132,12 +134,27 @@ class MainActivity : FragmentActivity() {
                                     }
                                 } else if (bottomTabIndex == 2) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState())
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        FilterChip(selected = activeRoute == "operations", onClick = { activeRoute = "operations" }, label = { Text("المبيعات والمخزون والكسر", fontWeight = FontWeight.Bold) })
-                                        FilterChip(selected = activeRoute == "accounting", onClick = { activeRoute = "accounting" }, label = { Text("المحاسبة والقيود والسندات", fontWeight = FontWeight.Bold) })
-                                        FilterChip(selected = activeRoute == "custody_rotation", onClick = { activeRoute = "custody_rotation" }, label = { Text("تدوير العُهد", fontWeight = FontWeight.Bold) })
+                                        FilterChip(
+                                            selected = activeRoute == "operations",
+                                            onClick = { activeRoute = "operations" },
+                                            label = { Text("المبيعات والمخزون", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                                        )
+                                        FilterChip(
+                                            selected = activeRoute == "accounting",
+                                            onClick = { activeRoute = "accounting" },
+                                            label = { Text("المحاسبة والقيود", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                                        )
+                                        FilterChip(
+                                            selected = activeRoute == "custody_rotation",
+                                            onClick = { activeRoute = "custody_rotation" },
+                                            label = { Text("تدوير العُهد", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                                        )
                                     }
                                 } else if (bottomTabIndex == 3) {
                                     Row(
