@@ -654,3 +654,60 @@ data class PosSaleItemDto(
     val status: String = "",
     val createdAt: String? = null
 )
+
+
+// ─── Custody Rotation & Oversight DTOs (v1.1.0) ─────────────────────────────
+data class CustodyRotationStatsDto(
+    @com.google.gson.annotations.SerializedName("total_zones") val totalZones: Int = 0,
+    @com.google.gson.annotations.SerializedName("repeated_count") val repeatedCount: Int = 0,
+    @com.google.gson.annotations.SerializedName("completed_count") val completedCount: Int = 0,
+    @com.google.gson.annotations.SerializedName("pending_count") val pendingCount: Int = 0,
+    @com.google.gson.annotations.SerializedName("compliance_rate") val complianceRate: Double = 100.0
+)
+
+data class CustodyRotationRowDto(
+    val id: Int = 0,
+    @com.google.gson.annotations.SerializedName("zone_label") val zoneLabel: String = "",
+    @com.google.gson.annotations.SerializedName("shift_date") val shiftDate: String = "",
+    @com.google.gson.annotations.SerializedName("shift_name") val shiftName: String = "morning",
+    @com.google.gson.annotations.SerializedName("assigned_user_id") val assignedUserId: Int = 0,
+    @com.google.gson.annotations.SerializedName("assigned_user_name") val assignedUserName: String = "",
+    @com.google.gson.annotations.SerializedName("previous_user_name") val previousUserName: String? = null,
+    @com.google.gson.annotations.SerializedName("is_repeat_violation") val isRepeatViolation: Boolean = false,
+    val status: String = "scheduled",
+    @com.google.gson.annotations.SerializedName("override_reason") val overrideReason: String? = null
+)
+
+data class CustodyRotationStaffDto(
+    val id: Int = 0,
+    val name: String = ""
+)
+
+data class CustodyRotationResponse(
+    val success: Boolean = false,
+    val date: String = "",
+    val shift: String = "morning",
+    val stats: CustodyRotationStatsDto? = null,
+    val schedules: List<CustodyRotationRowDto>? = null,
+    val staff: List<CustodyRotationStaffDto>? = null
+)
+
+data class CustodyMonitorMetaDto(
+    @com.google.gson.annotations.SerializedName("from_zone") val fromZone: String? = null,
+    @com.google.gson.annotations.SerializedName("to_zone") val toZone: String? = null,
+    @com.google.gson.annotations.SerializedName("from_staff") val fromStaff: String? = null,
+    @com.google.gson.annotations.SerializedName("to_staff") val toStaff: String? = null
+)
+
+data class CustodyMonitorItemDto(
+    val id: Int = 0,
+    @com.google.gson.annotations.SerializedName("transfer_number") val transferNumber: String = "",
+    val status: String = "",
+    @com.google.gson.annotations.SerializedName("item_count") val itemCount: Int = 0,
+    val meta: CustodyMonitorMetaDto? = null
+)
+
+data class CustodyMonitorResponse(
+    val success: Boolean = false,
+    val transfers: List<CustodyMonitorItemDto>? = null
+)

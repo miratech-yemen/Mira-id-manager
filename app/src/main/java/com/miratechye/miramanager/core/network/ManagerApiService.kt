@@ -379,4 +379,24 @@ interface ManagerApiService {
 
     @GET("api/v1/purchases/list")
     suspend fun getPurchasesList(): Response<PurchasesListResponse>
+
+    // ─── Custody Rotation & Oversight (v1.1.0) ───────────────────────────────
+    @GET("api/v1/custody-rotation")
+    suspend fun getCustodyRotation(
+        @Query("date") date: String,
+        @Query("shift") shift: String
+    ): Response<CustodyRotationResponse>
+
+    @POST("api/v1/custody-rotation/auto-generate")
+    suspend fun autoGenerateRotation(
+        @Body payload: Map<String, @JvmSuppressWildcards Any>
+    ): Response<GenericResponse>
+
+    @POST("api/v1/custody-rotation/assign")
+    suspend fun assignRotation(
+        @Body payload: Map<String, @JvmSuppressWildcards Any>
+    ): Response<GenericResponse>
+
+    @GET("api/v1/custody-monitor")
+    suspend fun getCustodyMonitor(): Response<CustodyMonitorResponse>
 }

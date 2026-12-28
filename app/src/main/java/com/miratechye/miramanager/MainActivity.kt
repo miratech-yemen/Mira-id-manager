@@ -77,7 +77,7 @@ class MainActivity : FragmentActivity() {
                         val bottomTabIndex = when (activeRoute) {
                             "dashboard" -> 0
                             "workforce", "payroll", "users_branches" -> 1
-                            "operations", "accounting" -> 2
+                            "operations", "accounting", "custody_rotation" -> 2
                             "reports", "gates_audit" -> 3
                             "settings" -> 4
                             else -> 0
@@ -137,6 +137,7 @@ class MainActivity : FragmentActivity() {
                                     ) {
                                         FilterChip(selected = activeRoute == "operations", onClick = { activeRoute = "operations" }, label = { Text("المبيعات والمخزون والكسر", fontWeight = FontWeight.Bold) })
                                         FilterChip(selected = activeRoute == "accounting", onClick = { activeRoute = "accounting" }, label = { Text("المحاسبة والقيود والسندات", fontWeight = FontWeight.Bold) })
+                                        FilterChip(selected = activeRoute == "custody_rotation", onClick = { activeRoute = "custody_rotation" }, label = { Text("تدوير العُهد", fontWeight = FontWeight.Bold) })
                                     }
                                 } else if (bottomTabIndex == 3) {
                                     Row(
@@ -169,6 +170,7 @@ class MainActivity : FragmentActivity() {
                                         "users_branches" -> UsersBranchesScreen(api = app.apiClient.api)
                                         "operations" -> OperationsHubScreen(apiClient = app.apiClient, initialSubTab = opsSubTab)
                                         "accounting" -> AccountingScreen(api = app.apiClient.api)
+                                        "custody_rotation" -> CustodyRotationScreen(api = app.apiClient.api)
                                         "reports" -> ReportsCenterScreen(api = app.apiClient.api)
                                         "gates_audit" -> GatesRfidAuditScreen(api = app.apiClient.api)
                                         "settings" -> AdminSettingsScreen(
