@@ -79,7 +79,7 @@ class MainActivity : FragmentActivity() {
                         val bottomTabIndex = when (activeRoute) {
                             "dashboard" -> 0
                             "workforce", "payroll", "users_branches" -> 1
-                            "operations", "accounting", "custody_rotation" -> 2
+                            "operations", "accounting", "custody_rotation", "custody_zones" -> 2
                             "reports", "gates_audit" -> 3
                             "settings" -> 4
                             else -> 0
@@ -146,6 +146,11 @@ class MainActivity : FragmentActivity() {
                                             label = { Text("العُهد والتدوير", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                                         )
                                         FilterChip(
+                                            selected = activeRoute == "custody_zones",
+                                            onClick = { activeRoute = "custody_zones" },
+                                            label = { Text("مواقع العُهد", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                                        )
+                                        FilterChip(
                                             selected = activeRoute == "operations",
                                             onClick = { activeRoute = "operations" },
                                             label = { Text("المبيعات والمخزون", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
@@ -188,6 +193,7 @@ class MainActivity : FragmentActivity() {
                                         "operations" -> OperationsHubScreen(apiClient = app.apiClient, initialSubTab = opsSubTab)
                                         "accounting" -> AccountingScreen(api = app.apiClient.api)
                                         "custody_rotation" -> CustodyRotationScreen(api = app.apiClient.api)
+                                        "custody_zones" -> CustodyZonesScreen(api = app.apiClient.api)
                                         "reports" -> ReportsCenterScreen(api = app.apiClient.api)
                                         "gates_audit" -> GatesRfidAuditScreen(api = app.apiClient.api)
                                         "settings" -> AdminSettingsScreen(

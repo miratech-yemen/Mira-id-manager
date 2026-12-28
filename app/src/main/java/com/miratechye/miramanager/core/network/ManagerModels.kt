@@ -792,3 +792,36 @@ data class CustodyMonitorResponse(
     @SerializedName("daily_trend") val dailyTrend: List<CustodyDailyTrendDto>? = null,
     val transfers: List<CustodyMonitorItemDto>? = null
 )
+
+
+// ─── Custody Zones CRUD Models ───────────────────────────────────────────────
+data class CustodyZoneDto(
+    val id: Int = 0,
+    @SerializedName("branch_id") val branchId: Int? = null,
+    @SerializedName("parent_id") val parentId: Int? = null,
+    @SerializedName("name_ar") val nameAr: String = "",
+    @SerializedName("name_en") val nameEn: String? = null,
+    @SerializedName("sort_order") val sortOrder: Int = 0,
+    @SerializedName("is_active") val isActive: Boolean = true,
+    @SerializedName("item_count") val itemCount: Int = 0
+)
+
+data class CustodyZonesListResponse(
+    val success: Boolean = false,
+    val data: List<CustodyZoneDto> = emptyList(),
+    val total: Int = 0
+)
+
+data class CustodyZoneWriteResponse(
+    val success: Boolean = false,
+    val data: CustodyZoneDto? = null,
+    val message: String? = null
+)
+
+data class CustodyZoneUpsertRequest(
+    @SerializedName("name_ar") val nameAr: String,
+    @SerializedName("name_en") val nameEn: String? = null,
+    @SerializedName("sort_order") val sortOrder: Int = 0,
+    @SerializedName("is_active") val isActive: Boolean = true,
+    @SerializedName("branch_id") val branchId: Int? = null
+)

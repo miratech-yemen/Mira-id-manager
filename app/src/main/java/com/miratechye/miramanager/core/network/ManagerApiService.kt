@@ -416,4 +416,25 @@ interface ManagerApiService {
         @Path("id") id: Int,
         @Body payload: Map<String, String>
     ): Response<GenericResponse>
+
+    @GET("api/v1/custody-zones")
+    suspend fun getCustodyZones(
+        @Query("include_inactive") includeInactive: Int = 1
+    ): Response<CustodyZonesListResponse>
+
+    @POST("api/v1/custody-zones")
+    suspend fun createCustodyZone(
+        @Body payload: CustodyZoneUpsertRequest
+    ): Response<CustodyZoneWriteResponse>
+
+    @PUT("api/v1/custody-zones/{id}")
+    suspend fun updateCustodyZone(
+        @Path("id") id: Int,
+        @Body payload: CustodyZoneUpsertRequest
+    ): Response<CustodyZoneWriteResponse>
+
+    @DELETE("api/v1/custody-zones/{id}")
+    suspend fun deleteCustodyZone(
+        @Path("id") id: Int
+    ): Response<GenericResponse>
 }
