@@ -152,6 +152,7 @@ fun CustodyRotationScreen(api: ManagerApiService) {
     var overrideReason by remember { mutableStateOf("") }
     var showAutoGenDialog by remember { mutableStateOf(false) }
     var autoGenMode by remember { mutableStateOf("shift") }
+    var onlyStockedZones by remember { mutableStateOf(true) }
     var rejectingDoc by remember { mutableStateOf<CustodyMonitorItemDto?>(null) }
     var rejectReasonText by remember { mutableStateOf("") }
 
@@ -902,6 +903,17 @@ fun CustodyRotationScreen(api: ManagerApiService) {
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("المواقع التي تحتوي قطعاً فقط", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = TextPrimary)
+                            Text("يستبعد الخزنة والفاترينات الفارغة تلقائياً", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                        }
+                        Switch(checked = onlyStockedZones, onCheckedChange = { onlyStockedZones = it })
+                    }
                     listOf(
                         Triple("shift", "الوردية الحالية فقط", "${shiftLabelAr(if (shiftName == "all") "morning" else shiftName)} • \u200E$shiftDate"),
                         Triple("day", "اليوم كامل", "صباحية + مسائية • \u200E$shiftDate"),
@@ -932,7 +944,8 @@ fun CustodyRotationScreen(api: ManagerApiService) {
                             val payload = mutableMapOf<String, Any>(
                                 "date" to shiftDate,
                                 "mode" to autoGenMode,
-                                "shift" to if (shiftName == "all") "morning" else shiftName
+                                "shift" to if (shiftName == "all") "morning" else shiftName,
+                                "only_stocked" to onlyStockedZones
                             )
                             if (autoGenMode == "range") {
                                 payload["end_date"] = shiftDateByDays(shiftDate, 6)
