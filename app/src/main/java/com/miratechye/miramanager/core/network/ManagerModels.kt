@@ -656,26 +656,44 @@ data class PosSaleItemDto(
 )
 
 
-// ─── Custody Rotation & Oversight DTOs (v1.1.0) ─────────────────────────────
+// ─── Custody Rotation & Oversight DTOs (v2.0.0) ─────────────────────────────
 data class CustodyRotationStatsDto(
-    @com.google.gson.annotations.SerializedName("total_zones") val totalZones: Int = 0,
-    @com.google.gson.annotations.SerializedName("repeated_count") val repeatedCount: Int = 0,
-    @com.google.gson.annotations.SerializedName("completed_count") val completedCount: Int = 0,
-    @com.google.gson.annotations.SerializedName("pending_count") val pendingCount: Int = 0,
-    @com.google.gson.annotations.SerializedName("compliance_rate") val complianceRate: Double = 100.0
+    @SerializedName("total_zones") val totalZones: Int = 0,
+    @SerializedName("repeated_count") val repeatedCount: Int = 0,
+    @SerializedName("completed_count") val completedCount: Int = 0,
+    @SerializedName("pending_accept_count") val pendingAcceptCount: Int = 0,
+    @SerializedName("pending_count") val pendingCount: Int = 0,
+    @SerializedName("override_count") val overrideCount: Int = 0,
+    @SerializedName("compliance_rate") val complianceRate: Double = 100.0
+)
+
+data class CustodyRotationSummary7dDto(
+    @SerializedName("total_scheduled") val totalScheduled: Int = 0,
+    val completed: Int = 0,
+    val repeated: Int = 0,
+    @SerializedName("compliance_rate") val complianceRate: Double = 100.0
+)
+
+data class CustodyRotationWorkloadDto(
+    @SerializedName("user_id") val userId: Int = 0,
+    val name: String = "",
+    @SerializedName("assigned_count") val assignedCount: Int = 0,
+    @SerializedName("completed_count") val completedCount: Int = 0,
+    @SerializedName("repeat_count") val repeatCount: Int = 0
 )
 
 data class CustodyRotationRowDto(
     val id: Int = 0,
-    @com.google.gson.annotations.SerializedName("zone_label") val zoneLabel: String = "",
-    @com.google.gson.annotations.SerializedName("shift_date") val shiftDate: String = "",
-    @com.google.gson.annotations.SerializedName("shift_name") val shiftName: String = "morning",
-    @com.google.gson.annotations.SerializedName("assigned_user_id") val assignedUserId: Int = 0,
-    @com.google.gson.annotations.SerializedName("assigned_user_name") val assignedUserName: String = "",
-    @com.google.gson.annotations.SerializedName("previous_user_name") val previousUserName: String? = null,
-    @com.google.gson.annotations.SerializedName("is_repeat_violation") val isRepeatViolation: Boolean = false,
+    @SerializedName("zone_label") val zoneLabel: String = "",
+    @SerializedName("shift_date") val shiftDate: String = "",
+    @SerializedName("shift_name") val shiftName: String = "morning",
+    @SerializedName("assigned_user_id") val assignedUserId: Int = 0,
+    @SerializedName("assigned_user_name") val assignedUserName: String = "",
+    @SerializedName("previous_user_id") val previousUserId: Int? = null,
+    @SerializedName("previous_user_name") val previousUserName: String? = null,
+    @SerializedName("is_repeat_violation") val isRepeatViolation: Boolean = false,
     val status: String = "scheduled",
-    @com.google.gson.annotations.SerializedName("override_reason") val overrideReason: String? = null
+    @SerializedName("override_reason") val overrideReason: String? = null
 )
 
 data class CustodyRotationStaffDto(
@@ -687,27 +705,90 @@ data class CustodyRotationResponse(
     val success: Boolean = false,
     val date: String = "",
     val shift: String = "morning",
+    @SerializedName("active_shift") val activeShift: String = "morning",
     val stats: CustodyRotationStatsDto? = null,
+    @SerializedName("summary_7d") val summary7d: CustodyRotationSummary7dDto? = null,
+    val workload: List<CustodyRotationWorkloadDto>? = null,
     val schedules: List<CustodyRotationRowDto>? = null,
     val staff: List<CustodyRotationStaffDto>? = null
 )
 
+data class CustodyMonitorStatsDto(
+    @SerializedName("total_docs") val totalDocs: Int = 0,
+    @SerializedName("total_items_moved") val totalItemsMoved: Int = 0,
+    @SerializedName("total_weight_moved") val totalWeightMoved: Double = 0.0,
+    @SerializedName("unique_epcs_tracked") val uniqueEpcsTracked: Int = 0,
+    @SerializedName("active_holders") val activeHolders: Int = 0,
+    @SerializedName("pending_incoming_count") val pendingIncomingCount: Int = 0,
+    @SerializedName("completed_count") val completedCount: Int = 0,
+    @SerializedName("pending_count") val pendingCount: Int = 0,
+    @SerializedName("rejected_count") val rejectedCount: Int = 0,
+    @SerializedName("completion_rate") val completionRate: Double = 0.0,
+    @SerializedName("rejection_rate") val rejectionRate: Double = 0.0,
+    @SerializedName("pin_verified_count") val pinVerifiedCount: Int = 0,
+    @SerializedName("pin_verification_rate") val pinVerificationRate: Double = 0.0,
+    @SerializedName("is_manager_view") val isManagerView: Boolean = false
+)
+
+data class CustodyZoneBreakdownDto(
+    val zone: String = "",
+    @SerializedName("transfers_count") val transfersCount: Int = 0,
+    @SerializedName("items_count") val itemsCount: Int = 0,
+    @SerializedName("total_weight") val totalWeight: Double = 0.0
+)
+
+data class CustodyStaffActivityDto(
+    val name: String = "",
+    @SerializedName("sent_count") val sentCount: Int = 0,
+    @SerializedName("received_count") val receivedCount: Int = 0,
+    @SerializedName("pending_count") val pendingCount: Int = 0,
+    @SerializedName("rejected_count") val rejectedCount: Int = 0,
+    @SerializedName("total_items") val totalItems: Int = 0
+)
+
+data class CustodyDailyTrendDto(
+    val date: String = "",
+    val total: Int = 0,
+    val completed: Int = 0,
+    val pending: Int = 0,
+    val rejected: Int = 0,
+    val items: Int = 0
+)
+
 data class CustodyMonitorMetaDto(
-    @com.google.gson.annotations.SerializedName("from_zone") val fromZone: String? = null,
-    @com.google.gson.annotations.SerializedName("to_zone") val toZone: String? = null,
-    @com.google.gson.annotations.SerializedName("from_staff") val fromStaff: String? = null,
-    @com.google.gson.annotations.SerializedName("to_staff") val toStaff: String? = null
+    @SerializedName("from_zone") val fromZone: String? = null,
+    @SerializedName("to_zone") val toZone: String? = null,
+    @SerializedName("from_staff") val fromStaff: String? = null,
+    @SerializedName("to_staff") val toStaff: String? = null,
+    val power: String? = null,
+    val note: String? = null,
+    @SerializedName("pin_verified") val pinVerified: Boolean = false,
+    @SerializedName("override_reason") val overrideReason: String? = null,
+    @SerializedName("reject_reason") val rejectReason: String? = null
 )
 
 data class CustodyMonitorItemDto(
     val id: Int = 0,
-    @com.google.gson.annotations.SerializedName("transfer_number") val transferNumber: String = "",
+    @SerializedName("transfer_number") val transferNumber: String = "",
     val status: String = "",
-    @com.google.gson.annotations.SerializedName("item_count") val itemCount: Int = 0,
+    @SerializedName("status_group") val statusGroup: String? = null,
+    @SerializedName("item_count") val itemCount: Int = 0,
+    @SerializedName("total_weight") val totalWeight: Double = 0.0,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("received_at") val receivedAt: String? = null,
+    val shift: String? = null,
+    @SerializedName("can_accept") val canAccept: Boolean = false,
+    @SerializedName("pin_verified") val pinVerified: Boolean = false,
+    @SerializedName("override_reason") val overrideReason: String? = null,
+    @SerializedName("reject_reason") val rejectReason: String? = null,
     val meta: CustodyMonitorMetaDto? = null
 )
 
 data class CustodyMonitorResponse(
     val success: Boolean = false,
+    val stats: CustodyMonitorStatsDto? = null,
+    @SerializedName("zone_breakdown") val zoneBreakdown: List<CustodyZoneBreakdownDto>? = null,
+    @SerializedName("staff_activity") val staffActivity: List<CustodyStaffActivityDto>? = null,
+    @SerializedName("daily_trend") val dailyTrend: List<CustodyDailyTrendDto>? = null,
     val transfers: List<CustodyMonitorItemDto>? = null
 )

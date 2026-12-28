@@ -398,5 +398,22 @@ interface ManagerApiService {
     ): Response<GenericResponse>
 
     @GET("api/v1/custody-monitor")
-    suspend fun getCustodyMonitor(): Response<CustodyMonitorResponse>
+    suspend fun getCustodyMonitor(
+        @Query("q") query: String? = null,
+        @Query("status") status: String? = null,
+        @Query("date_from") dateFrom: String? = null,
+        @Query("date_to") dateTo: String? = null,
+        @Query("shift") shift: String? = null
+    ): Response<CustodyMonitorResponse>
+
+    @POST("api/v1/transfers/{id}/custody-accept")
+    suspend fun custodyAccept(
+        @Path("id") id: Int
+    ): Response<GenericResponse>
+
+    @POST("api/v1/transfers/{id}/custody-reject")
+    suspend fun custodyReject(
+        @Path("id") id: Int,
+        @Body payload: Map<String, String>
+    ): Response<GenericResponse>
 }
