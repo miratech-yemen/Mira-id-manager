@@ -55,6 +55,7 @@ import com.miratechye.miramanager.core.ui.ActionGuard
 import com.miratechye.miramanager.core.ui.MiraBusyProgressBar
 import com.miratechye.miramanager.core.ui.MiraConfirmDialog
 import com.miratechye.miramanager.core.ui.MiraEmptyState
+import com.miratechye.miramanager.core.ui.MiraSeverity
 import com.miratechye.miramanager.core.ui.MiraStatusBanner
 import com.miratechye.miramanager.ui.theme.AmberWarn
 import com.miratechye.miramanager.ui.theme.CrimsonErr
@@ -107,7 +108,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                 } else if (!r.isSuccessful) {
                     loadError = ApiErrorParser.parse(r)
                 }
-            }.onFailure { loadError = ApiErrorParser.parse(it) }
+            }.onFailure { loadError = it.localizedMessage ?: "تعذّر الاتصال بالخادم" }
 
             runCatching { apiClient.api.getWorkforcePolicy() }.onSuccess { r ->
                 if (r.isSuccessful && r.body()?.success == true) {
@@ -116,7 +117,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                 } else if (!r.isSuccessful && loadError == null) {
                     loadError = ApiErrorParser.parse(r)
                 }
-            }.onFailure { if (loadError == null) loadError = ApiErrorParser.parse(it) }
+            }.onFailure { if (loadError == null) loadError = it.localizedMessage ?: "تعذّر الاتصال بالخادم" }
         }
         isLoading = false
     }
@@ -130,7 +131,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
         MiraConfirmDialog(
             title = title,
             message = message,
-            confirmText = "تأكيد",
+            confirmLabel = "تأكيد",
             destructive = true,
             onConfirm = {
                 pendingConfirm = null
@@ -173,7 +174,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
 
         loadError?.let { err ->
             Spacer(Modifier.height(6.dp))
-            MiraStatusBanner(message = err, isError = true, onDismiss = { loadError = null })
+            MiraStatusBanner(message = err, severity = MiraSeverity.ERROR, onDismiss = { loadError = null })
         }
 
         Spacer(Modifier.height(6.dp))
@@ -260,8 +261,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                     Button(
                                         enabled = !isSubmitting,
                                         onClick = {
-                                            scope.launch {
-                                                guard.run {
+                                            guard.runExclusive(scope, "wf_action") {
                                                     isSubmitting = true
                                                     val res = withContext(Dispatchers.IO) {
                                                         runCatching { apiClient.api.reviewLeave(lv.id, mapOf("status" to "approved")) }
@@ -271,10 +271,9 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                                     val ok = r?.isSuccessful == true && r.body()?.success == true
                                                     val msg = if (ok) (r?.body()?.message ?: "تم الاعتماد")
                                                         else if (r != null) ApiErrorParser.parse(r)
-                                                        else ApiErrorParser.parse(res.exceptionOrNull() ?: Exception("تعذر الاتصال"))
+                                                        else (res.exceptionOrNull()?.localizedMessage ?: "تعذّر الاتصال بالخادم")
                                                     showServerFeedback(ok, msg)
                                                 }
-                                            }
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = EmeraldOk, contentColor = Color.White),
                                         modifier = Modifier.weight(1f)
@@ -289,8 +288,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                                 "تأكيد رفض الطلب",
                                                 "هل أنت متأكد من رفض طلب ${lv.userName ?: "الموظف"}؟ لا يمكن التراجع بعد الاعتماد."
                                             ) {
-                                                scope.launch {
-                                                    guard.run {
+                                                guard.runExclusive(scope, "wf_action") {
                                                         isSubmitting = true
                                                         val res = withContext(Dispatchers.IO) {
                                                             runCatching { apiClient.api.reviewLeave(lv.id, mapOf("status" to "rejected")) }
@@ -300,10 +298,9 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                                         val ok = r?.isSuccessful == true && r.body()?.success == true
                                                         val msg = if (ok) (r?.body()?.message ?: "تم الرفض")
                                                             else if (r != null) ApiErrorParser.parse(r)
-                                                            else ApiErrorParser.parse(res.exceptionOrNull() ?: Exception("تعذر الاتصال"))
+                                                            else (res.exceptionOrNull()?.localizedMessage ?: "تعذّر الاتصال بالخادم")
                                                         showServerFeedback(ok, msg)
                                                     }
-                                                }
                                             }
                                         },
                                         modifier = Modifier.weight(1f)
@@ -348,8 +345,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                     OutlinedButton(
                                         enabled = !isSubmitting,
                                         onClick = {
-                                            scope.launch {
-                                                guard.run {
+                                            guard.runExclusive(scope, "wf_action") {
                                                     isSubmitting = true
                                                     val res = withContext(Dispatchers.IO) {
                                                         runCatching { apiClient.api.grantExtension(mapOf("user_id" to u.id, "minutes" to mins)) }
@@ -359,10 +355,9 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                                     val ok = r?.isSuccessful == true && r.body()?.success == true
                                                     val msg = if (ok) (r?.body()?.message ?: "تم منح تمديد $mins دقيقة")
                                                         else if (r != null) ApiErrorParser.parse(r)
-                                                        else ApiErrorParser.parse(res.exceptionOrNull() ?: Exception("تعذر الاتصال"))
+                                                        else (res.exceptionOrNull()?.localizedMessage ?: "تعذّر الاتصال بالخادم")
                                                     showServerFeedback(ok, msg)
                                                 }
-                                            }
                                         },
                                         modifier = Modifier.weight(1f),
                                         contentPadding = PaddingValues(4.dp)
@@ -381,8 +376,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                                 "تأكيد إلغاء التمديد",
                                                 "هل تريد إلغاء التمديد النشط للموظف ${u.name} الآن؟"
                                             ) {
-                                                scope.launch {
-                                                    guard.run {
+                                                guard.runExclusive(scope, "wf_action") {
                                                         isSubmitting = true
                                                         val res = withContext(Dispatchers.IO) {
                                                             runCatching { apiClient.api.cancelExtension(mapOf("user_id" to u.id)) }
@@ -392,10 +386,9 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                                         val ok = r?.isSuccessful == true && r.body()?.success == true
                                                         val msg = if (ok) (r?.body()?.message ?: "تم إلغاء التمديد")
                                                             else if (r != null) ApiErrorParser.parse(r)
-                                                            else ApiErrorParser.parse(res.exceptionOrNull() ?: Exception("تعذر الاتصال"))
+                                                            else (res.exceptionOrNull()?.localizedMessage ?: "تعذّر الاتصال بالخادم")
                                                         showServerFeedback(ok, msg)
                                                     }
-                                                }
                                             }
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = CrimsonErr, contentColor = Color.White),
@@ -412,8 +405,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                                 "تأكيد فك ربط الجهاز",
                                                 "سيتم فك ربط الهاتف الحالي عن حساب ${u.name} والسماح له بتسجيل الدخول من جهاز جديد. هل تريد المتابعة؟"
                                             ) {
-                                                scope.launch {
-                                                    guard.run {
+                                                guard.runExclusive(scope, "wf_action") {
                                                         isSubmitting = true
                                                         val res = withContext(Dispatchers.IO) {
                                                             runCatching { apiClient.api.unbindDevice(mapOf("user_id" to u.id)) }
@@ -423,10 +415,9 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                                         val ok = r?.isSuccessful == true && r.body()?.success == true
                                                         val msg = if (ok) (r?.body()?.message ?: "تم فك ربط الجهاز")
                                                             else if (r != null) ApiErrorParser.parse(r)
-                                                            else ApiErrorParser.parse(res.exceptionOrNull() ?: Exception("تعذر الاتصال"))
+                                                            else (res.exceptionOrNull()?.localizedMessage ?: "تعذّر الاتصال بالخادم")
                                                         showServerFeedback(ok, msg)
                                                     }
-                                                }
                                             }
                                         },
                                         modifier = Modifier.weight(1f)
@@ -475,8 +466,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                             Button(
                                 enabled = !isSubmitting,
                                 onClick = {
-                                    scope.launch {
-                                        guard.run {
+                                    guard.runExclusive(scope, "wf_action") {
                                             isSubmitting = true
                                             val updatedPolicy = policy.copy(
                                                 enabled = enabled,
@@ -499,10 +489,9 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                             val ok = r?.isSuccessful == true && r.body()?.success == true
                                             val msg = if (ok) (r?.body()?.message ?: "تم حفظ السياسة على الخادم")
                                                 else if (r != null) ApiErrorParser.parse(r)
-                                                else ApiErrorParser.parse(res.exceptionOrNull() ?: Exception("تعذر الاتصال"))
+                                                else (res.exceptionOrNull()?.localizedMessage ?: "تعذّر الاتصال بالخادم")
                                             showServerFeedback(ok, msg)
                                         }
-                                    }
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = Color(0xFF0A101D)),
                                 modifier = Modifier.fillMaxWidth().height(48.dp)
