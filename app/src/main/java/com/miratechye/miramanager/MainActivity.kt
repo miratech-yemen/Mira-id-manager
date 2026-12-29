@@ -1,6 +1,18 @@
 package com.miratechye.miramanager
 
 import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -40,6 +52,9 @@ class MainActivity : FragmentActivity() {
                     var opsSubTab by remember { mutableIntStateOf(0) }
                     var branches by remember { mutableStateOf<List<BranchLiteDto>>(emptyList()) }
                     var selectedBranchId by remember { mutableStateOf(session.selectedBranchId) }
+                    var lastBackPressMs by remember { mutableLongStateOf(0L) }
+                    var pendingLeavesBadge by remember { mutableIntStateOf(0) }
+                    var pendingCustodyBadge by remember { mutableIntStateOf(0) }
 
                     LaunchedEffect(session.isLoggedIn, unlocked) {
                         if (session.isLoggedIn && !unlocked && BiometricUnlockHelper.isAvailable(this@MainActivity)) {
@@ -61,6 +76,12 @@ class MainActivity : FragmentActivity() {
                                 runCatching { app.apiClient.api.getMyPermissions() }.getOrNull()?.body()?.data?.let { d ->
                                     branches = d.branches
                                 }
+                                runCatching { app.apiClient.api.getWorkforceLeaves() }.getOrNull()?.body()?.let { lv ->
+                                    pendingLeavesBadge = lv.leaves.count { it.status == "pending" }
+                                }
+                                runCatching { app.apiClient.api.getCustodyMonitor() }.getOrNull()?.body()?.stats?.let { st ->
+                                    pendingCustodyBadge = st.pendingCount
+                                }
                             }
                         }
                     }
@@ -76,6 +97,20 @@ class MainActivity : FragmentActivity() {
                             }
                         )
                     } else {
+                        BackHandler(enabled = true) {
+                            if (activeRoute != "dashboard") {
+                                activeRoute = "dashboard"
+                            } else {
+                                val now = System.currentTimeMillis()
+                                if (now - lastBackPressMs < 2000L) {
+                                    finish()
+                                } else {
+                                    lastBackPressMs = now
+                                    Toast.makeText(this@MainActivity, "اضغط رجوع مرة أخرى للخروج", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+
                         val bottomTabIndex = when (activeRoute) {
                             "dashboard" -> 0
                             "workforce", "payroll", "users_branches" -> 1
@@ -88,37 +123,83 @@ class MainActivity : FragmentActivity() {
                         Scaffold(
                             containerColor = ObsidianSurface,
                             bottomBar = {
-                                NavigationBar(containerColor = ObsidianSurface) {
-                                    NavigationBarItem(
-                                        selected = bottomTabIndex == 0,
-                                        onClick = { activeRoute = "dashboard" },
-                                        icon = { Icon(Icons.Default.Dashboard, contentDescription = null) },
-                                        label = { Text("القيادة") }
-                                    )
-                                    NavigationBarItem(
-                                        selected = bottomTabIndex == 1,
-                                        onClick = { activeRoute = "workforce" },
-                                        icon = { Icon(Icons.Default.Groups, contentDescription = null) },
-                                        label = { Text("الفريق") }
-                                    )
-                                    NavigationBarItem(
-                                        selected = bottomTabIndex == 2,
-                                        onClick = { activeRoute = "operations" },
-                                        icon = { Icon(Icons.Default.AccountBalance, contentDescription = null) },
-                                        label = { Text("العمليات") }
-                                    )
-                                    NavigationBarItem(
-                                        selected = bottomTabIndex == 3,
-                                        onClick = { activeRoute = "reports" },
-                                        icon = { Icon(Icons.Default.Assessment, contentDescription = null) },
-                                        label = { Text("التقارير") }
-                                    )
-                                    NavigationBarItem(
-                                        selected = bottomTabIndex == 4,
-                                        onClick = { activeRoute = "settings" },
-                                        icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                        label = { Text("الإعدادات") }
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Surface(
+                                        color = Color(0xFF10192B),
+                                        shape = RoundedCornerShape(28.dp),
+                                        border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.28f)),
+                                        shadowElevation = 12.dp,
+                                        modifier = Modifier.fillMaxWidth().height(68.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                                            horizontalArrangement = Arrangement.SpaceEvenly,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            data class NavItemSpec(val idx: Int, val route: String, val label: String, val icon: ImageVector, val badge: Int = 0)
+                                            val navItems = listOf(
+                                                NavItemSpec(0, "dashboard", "القيادة", Icons.Default.Dashboard),
+                                                NavItemSpec(1, "workforce", "الفريق", Icons.Default.Groups, pendingLeavesBadge),
+                                                NavItemSpec(2, "operations", "العمليات", Icons.Default.SwapHoriz, pendingCustodyBadge),
+                                                NavItemSpec(3, "reports", "التقارير", Icons.Default.Assessment),
+                                                NavItemSpec(4, "settings", "الإعدادات", Icons.Default.Settings)
+                                            )
+                                            navItems.forEach { ni ->
+                                                val sel = bottomTabIndex == ni.idx
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.Center,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clip(RoundedCornerShape(20.dp))
+                                                        .background(if (sel) GoldPrimary.copy(alpha = 0.16f) else Color.Transparent)
+                                                        .clickable { activeRoute = ni.route }
+                                                        .padding(vertical = 6.dp)
+                                                ) {
+                                                    Box(contentAlignment = Alignment.TopEnd) {
+                                                        Icon(
+                                                            ni.icon,
+                                                            contentDescription = ni.label,
+                                                            tint = if (sel) GoldPrimary else Color(0xFF94A3B8),
+                                                            modifier = Modifier.size(if (sel) 23.dp else 21.dp)
+                                                        )
+                                                        if (ni.badge > 0) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .offset(x = 6.dp, y = (-4).dp)
+                                                                    .size(16.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(Color(0xFFEF4444)),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Text(
+                                                                    if (ni.badge > 9) "9+" else "${ni.badge}",
+                                                                    color = Color.White,
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    fontWeight = FontWeight.ExtraBold,
+                                                                    maxLines = 1
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                    Spacer(Modifier.height(2.dp))
+                                                    Text(
+                                                        ni.label,
+                                                        color = if (sel) GoldPrimary else Color(0xFF94A3B8),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.Medium,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         ) { padding ->

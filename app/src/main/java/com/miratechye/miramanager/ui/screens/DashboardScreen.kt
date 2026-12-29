@@ -50,6 +50,11 @@ fun DashboardScreen(
     var salesCount by remember { mutableIntStateOf(0) }
     var gatesCount by remember { mutableIntStateOf(0) }
     var branchMenuExpanded by remember { mutableStateOf(false) }
+    var custodyPendingCount by remember { mutableIntStateOf(0) }
+    var custodyPinRate by remember { mutableStateOf(0.0) }
+    var custodyRejectedCount by remember { mutableIntStateOf(0) }
+    var ratesUpdatedAt by remember { mutableStateOf("") }
+    var ratesRefreshing by remember { mutableStateOf(false) }
 
     LaunchedEffect(refreshTick, selectedBranchId) {
         isLoading = true
@@ -62,7 +67,15 @@ fun DashboardScreen(
                         .getOrNull()?.let { logoBitmap = it }
                 }
             }
-            runCatching { apiClient.api.getGoldRates() }.getOrNull()?.body()?.data?.let { goldRates = it }
+            runCatching { apiClient.api.getGoldRates() }.getOrNull()?.body()?.data?.let {
+                goldRates = it
+                ratesUpdatedAt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date())
+            }
+            runCatching { apiClient.api.getCustodyMonitor() }.getOrNull()?.body()?.stats?.let { st ->
+                custodyPendingCount = st.pendingCount
+                custodyRejectedCount = st.rejectedCount
+                custodyPinRate = st.pinVerificationRate
+            }
             runCatching { apiClient.api.getWorkforcePolicy() }.getOrNull()?.body()?.let { wfPolicy = it }
             runCatching { apiClient.api.getWorkforceLeaves() }.getOrNull()?.body()?.let { lv ->
                 pendingLeaves = lv.leaves.filter { it.status == "pending" }
@@ -183,15 +196,80 @@ fun DashboardScreen(
                     border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.30f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        GoldRateChip(Modifier.weight(1f), "24K", gr.rate24k, GoldPrimary)
-                        GoldRateChip(Modifier.weight(1f), "22K", gr.rate22k, TextPrimary)
-                        GoldRateChip(Modifier.weight(1f), "21K", gr.rate21k, EmeraldOk)
-                        GoldRateChip(Modifier.weight(1f), "18K", gr.rate18k, TextMuted)
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "أسعار الذهب العالمية (${gr.currency})" + if (ratesUpdatedAt.isNotBlank()) " • \u200E$ratesUpdatedAt" else "",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = GoldPrimary
+                            )
+                            Text(
+                                if (ratesRefreshing) "جارٍ الجلب..." else "↻ تحديث الآن",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = EmeraldOk,
+                                modifier = Modifier.clickable {
+                                    ratesRefreshing = true
+                                    refreshTick++
+                                    ratesRefreshing = false
+                                }
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            GoldRateChip(Modifier.weight(1f), "24K", gr.rate24k, GoldPrimary)
+                            GoldRateChip(Modifier.weight(1f), "22K", gr.rate22k, TextPrimary)
+                            GoldRateChip(Modifier.weight(1f), "21K", gr.rate21k, EmeraldOk)
+                            GoldRateChip(Modifier.weight(1f), "18K", gr.rate18k, TextMuted)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Smart Executive Decision Radar
+        item {
+            val alerts = buildList {
+                if (custodyPendingCount > 0) add(Triple("عُهد معلّقة", "$custodyPendingCount سند بانتظار الاستلام — راجعها لتجنب تأخر الجرد", "custody_rotation"))
+                if (pendingLeaves.isNotEmpty()) add(Triple("طلبات موظفين", "${pendingLeaves.size} طلب إجازة/استئذان بانتظار قرارك", "workforce"))
+                if (custodyRejectedCount > 0) add(Triple("سندات مرفوضة", "$custodyRejectedCount سند مرفوض يحتاج إعادة فحص وتدقيق", "custody_rotation"))
+                if (custodyPinRate < 50.0 && custodyPendingCount > 0) add(Triple("انضباط أمني", "توثيق PIN عند ${String.format(Locale.US, "%.0f", custodyPinRate)}% — يُنصح بتفعيله إلزامياً", "custody_rotation"))
+            }
+            if (alerts.isNotEmpty()) {
+                Surface(
+                    color = ObsidianCard,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, AmberWarn.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("رادار القرار الذكي (${alerts.size} تنبيه)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = AmberWarn)
+                        alerts.forEach { (title, desc, route) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(AmberWarn.copy(alpha = 0.08f))
+                                    .clickable { onNavigateModule(route, 0) }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+                                    Text(desc, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                }
+                                Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = AmberWarn, modifier = Modifier.size(18.dp))
+                            }
+                        }
                     }
                 }
             }

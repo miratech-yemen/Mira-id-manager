@@ -8,6 +8,8 @@
         android:name=".MiraManagerApp"
         android:allowBackup="false"
         android:label="MIRA ID MANAGER"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.MiraManager"
         android:usesCleartextTraffic="true">
