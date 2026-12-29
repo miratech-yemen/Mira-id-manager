@@ -272,11 +272,13 @@ class MainActivity : FragmentActivity() {
                                             onClick = { activeRoute = "operations" },
                                             label = { Text("المبيعات والمخزون", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                                         )
-                                        FilterChip(
-                                            selected = activeRoute == "accounting",
-                                            onClick = { activeRoute = "accounting" },
-                                            label = { Text("المحاسبة والقيود", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-                                        )
+                                        if (session.canViewAccounting) {
+                                            FilterChip(
+                                                selected = activeRoute == "accounting",
+                                                onClick = { activeRoute = "accounting" },
+                                                label = { Text("المحاسبة والقيود", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                                            )
+                                        }
                                     }
                                 } else if (bottomTabIndex == 3) {
                                     Row(
@@ -316,7 +318,16 @@ class MainActivity : FragmentActivity() {
                                         "payroll" -> PayrollScreen(api = app.apiClient.api)
                                         "users_branches" -> UsersBranchesScreen(api = app.apiClient.api)
                                         "operations" -> OperationsHubScreen(apiClient = app.apiClient, initialSubTab = opsSubTab)
-                                        "accounting" -> AccountingScreen(api = app.apiClient.api)
+                                        "accounting" -> {
+                                            if (session.canViewAccounting) {
+                                                AccountingScreen(api = app.apiClient.api)
+                                            } else {
+                                                com.miratechye.miramanager.ui.screens.RestrictedAccessCard(
+                                                    title = "قسم المحاسبة مقيّد الصلاحية",
+                                                    message = "هذا القسم مخصص لصلاحيات المحاسب أو المدير المالي أو المدير العام فقط."
+                                                )
+                                            }
+                                        }
                                         "custody_rotation" -> CustodyRotationScreen(api = app.apiClient.api)
                                         "custody_zones" -> CustodyZonesScreen(api = app.apiClient.api)
                                         "reports" -> ReportsCenterScreen(api = app.apiClient.api)

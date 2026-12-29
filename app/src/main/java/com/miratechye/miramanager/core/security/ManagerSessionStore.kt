@@ -16,6 +16,17 @@ data class ManagerSession(
     val biometricLockEnabled: Boolean = false
 ) {
     val isLoggedIn: Boolean get() = token.isNotBlank()
+    val canViewAccounting: Boolean
+        get() {
+            val r = roleName.lowercase()
+            val u = username.lowercase()
+            if (u == "admin" || u == "owner") return true
+            return listOf(
+                "finance", "account", "محاسب", "مالي",
+                "admin", "owner", "org_admin", "system_admin",
+                "مدير عام", "المالك", "مدير النظام"
+            ).any { r.contains(it) }
+        }
 }
 
 class ManagerSessionStore(context: Context) {

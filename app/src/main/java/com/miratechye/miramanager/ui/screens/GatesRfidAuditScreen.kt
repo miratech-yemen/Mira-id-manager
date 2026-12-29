@@ -196,11 +196,33 @@ fun GatesRfidAuditScreen(api: ManagerApiService) {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("${log.action} (${log.entityType ?: "system"})", fontWeight = FontWeight.Bold, color = GoldPrimary)
-                                    Text(log.createdAt?.take(16) ?: "", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Text(
+                                        "${log.action} (${log.entityType ?: "system"})",
+                                        fontWeight = FontWeight.Bold,
+                                        color = GoldPrimary,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 2
+                                    )
+                                    Text(
+                                        log.createdAt?.replace('T', ' ')?.take(16) ?: "",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextMuted,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
-                                Text("${log.userName ?: "النظام"} • ${log.description ?: ""}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                val descClean = log.description?.trim().orEmpty()
+                                Text(
+                                    if (descClean.isNotBlank()) "${log.userName ?: "النظام"} • $descClean" else (log.userName ?: "النظام"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextMuted,
+                                    maxLines = 3
+                                )
                                 log.ipAddress?.let { Text("IP: $it", style = MaterialTheme.typography.labelSmall, color = AmberWarn) }
                             }
                         }

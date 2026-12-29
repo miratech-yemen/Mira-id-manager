@@ -42,6 +42,7 @@ fun CustodyZonesScreen(api: ManagerApiService) {
     var inspectingZone by remember { mutableStateOf<CustodyZoneDto?>(null) }
     var zoneItems by remember { mutableStateOf<List<CustodyZoneJewelryItemDto>>(emptyList()) }
     var loadingItems by remember { mutableStateOf(false) }
+    var pendingToggleZone by remember { mutableStateOf<CustodyZoneDto?>(null) }
 
     fun loadZones() {
         scope.launch {
@@ -382,33 +383,7 @@ fun CustodyZonesScreen(api: ManagerApiService) {
                             Text("تعديل", color = GoldPrimary, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
-                            onClick = {
-                                scope.launch {
-                                    val res = withContext(Dispatchers.IO) {
-                                        runCatching {
-                                            if (z.isActive) api.deleteCustodyZone(z.id)
-                                            else api.updateCustodyZone(
-                                                z.id,
-                                                CustodyZoneUpsertRequest(
-                                                    nameAr = z.nameAr,
-                                                    nameEn = z.nameEn,
-                                                    sortOrder = z.sortOrder,
-                                                    isActive = true,
-                                                    branchId = z.branchId
-                                                )
-                                            )
-                                        }.getOrNull()
-                                    }
-                                    if (res?.isSuccessful == true) {
-                                        isErr = false
-                                        statusMsg = if (z.isActive) "تم تعطيل «${z.nameAr}»" else "تم تفعيل «${z.nameAr}»"
-                                        loadZones()
-                                    } else {
-                                        isErr = true
-                                        statusMsg = ApiErrorParser.parse(res, "تعذّر تحديث حالة الموقع")
-                                    }
-                                }
-                            },
+                            onClick = { pendingToggleZone = z },
                             border = BorderStroke(1.dp, if (z.isActive) CrimsonErr.copy(alpha = 0.5f) else EmeraldOk.copy(alpha = 0.5f)),
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp)
@@ -430,6 +405,48 @@ fun CustodyZonesScreen(api: ManagerApiService) {
                 }
             }
         }
+    }
+
+    pendingToggleZone?.let { z ->
+        MiraConfirmDialog(
+            title = if (z.isActive) "تأكيد تعطيل الموقع" else "تأكيد تفعيل الموقع",
+            message = if (z.isActive)
+                "هل أنت متأكد من تعطيل موقع «${z.nameAr}»؟ لن يظهر في التوليد التلقائي للورديات بعد ذلك."
+            else
+                "هل ترغب في إعادة تفعيل موقع «${z.nameAr}»؟",
+            confirmLabel = if (z.isActive) "نعم، تعطيل" else "نعم، تفعيل",
+            destructive = z.isActive,
+            onDismiss = { pendingToggleZone = null },
+            onConfirm = {
+                val target = z
+                pendingToggleZone = null
+                scope.launch {
+                    val res = withContext(Dispatchers.IO) {
+                        runCatching {
+                            if (target.isActive) api.deleteCustodyZone(target.id)
+                            else api.updateCustodyZone(
+                                target.id,
+                                CustodyZoneUpsertRequest(
+                                    nameAr = target.nameAr,
+                                    nameEn = target.nameEn,
+                                    sortOrder = target.sortOrder,
+                                    isActive = true,
+                                    branchId = target.branchId
+                                )
+                            )
+                        }.getOrNull()
+                    }
+                    if (res?.isSuccessful == true) {
+                        isErr = false
+                        statusMsg = if (target.isActive) "تم تعطيل «${target.nameAr}»" else "تم تفعيل «${target.nameAr}»"
+                        loadZones()
+                    } else {
+                        isErr = true
+                        statusMsg = ApiErrorParser.parse(res, "تعذّر تحديث حالة الموقع")
+                    }
+                }
+            }
+        )
     }
 
     inspectingZone?.let { target ->

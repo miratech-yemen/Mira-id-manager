@@ -118,7 +118,7 @@ data class AdminUserDto(
     @SerializedName("branch_name") val branchName: String? = null,
     val status: String = "active",
     @SerializedName("last_login") val lastLogin: String? = null,
-    @SerializedName("last_device_id") val lastDeviceId: String? = null,
+    @SerializedName(value = "last_device_id", alternate = ["bound_device_id"]) val lastDeviceId: String? = null,
     @SerializedName("role_names") val roleNames: List<String> = emptyList(),
     @SerializedName("role_ids") val roleIds: List<Int> = emptyList()
 )
@@ -210,7 +210,7 @@ data class WorkforcePolicyDto(
 data class WorkforcePolicyResponse(
     val success: Boolean = false,
     val policy: WorkforcePolicyDto? = null,
-    val employees: List<WorkforceEmployeeDto> = emptyList(),
+    @SerializedName(value = "employees", alternate = ["users"]) val employees: List<WorkforceEmployeeDto> = emptyList(),
     val message: String? = null
 )
 
@@ -224,7 +224,7 @@ data class WorkforceEmployeeDto(
     @SerializedName("checked_in_at") val checkedInAt: String? = null,
     @SerializedName("checked_out_at") val checkedOutAt: String? = null,
     @SerializedName("active_extension_until") val activeExtensionUntil: String? = null,
-    @SerializedName("active_extension_minutes") val activeExtensionMinutes: Int = 0
+    @SerializedName(value = "active_extension_minutes", alternate = ["active_extension_minutes_left"]) val activeExtensionMinutes: Int = 0
 )
 
 data class WorkforceLogsResponse(

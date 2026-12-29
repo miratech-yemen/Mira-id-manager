@@ -46,11 +46,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.miratechye.miramanager.core.network.ApiErrorParser
 import com.miratechye.miramanager.core.network.ManagerApiClient
-import com.miratechye.miramanager.core.network.WorkforceLeaveDto
 import com.miratechye.miramanager.core.network.WorkforceEmployeeDto
+import com.miratechye.miramanager.core.network.WorkforceLeaveDto
 import com.miratechye.miramanager.core.network.WorkforcePolicyDto
-import com.miratechye.miramanager.core.network.WorkforceUserRuleDto
+import com.miratechye.miramanager.core.ui.ActionGuard
+import com.miratechye.miramanager.core.ui.MiraBusyProgressBar
+import com.miratechye.miramanager.core.ui.MiraConfirmDialog
+import com.miratechye.miramanager.core.ui.MiraEmptyState
+import com.miratechye.miramanager.core.ui.MiraStatusBanner
 import com.miratechye.miramanager.ui.theme.AmberWarn
 import com.miratechye.miramanager.ui.theme.CrimsonErr
 import com.miratechye.miramanager.ui.theme.EmeraldOk
@@ -64,14 +69,19 @@ import kotlinx.coroutines.withContext
 fun WorkforceControlScreen(apiClient: ManagerApiClient) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val guard = remember { ActionGuard() }
     var subTab by remember { mutableIntStateOf(0) } // 0: Approvals, 1: Staff & Devices, 2: Policy
     var refreshTick by remember { mutableIntStateOf(0) }
     var isLoading by remember { mutableStateOf(true) }
     var isSubmitting by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
 
     var leaves by remember { mutableStateOf<List<WorkforceLeaveDto>>(emptyList()) }
     var users by remember { mutableStateOf<List<WorkforceEmployeeDto>>(emptyList()) }
     var policy by remember { mutableStateOf(WorkforcePolicyDto()) }
+
+    // Confirmation dialog state
+    var pendingConfirm by remember { mutableStateOf<Triple<String, String, () -> Unit>?>(null) }
 
     // Editable policy fields
     var enabled by remember(policy) { mutableStateOf(policy.enabled) }
@@ -89,45 +99,91 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
 
     LaunchedEffect(refreshTick) {
         isLoading = true
+        loadError = null
         withContext(Dispatchers.IO) {
-            runCatching { apiClient.api.getWorkforceLeaves() }.getOrNull()?.body()?.let {
-                if (it.success) leaves = it.leaves
-            }
-            runCatching { apiClient.api.getWorkforcePolicy() }.getOrNull()?.body()?.let {
-                if (it.success) {
-                    users = it.employees
-                    it.policy?.let { p -> policy = p }
+            runCatching { apiClient.api.getWorkforceLeaves() }.onSuccess { r ->
+                if (r.isSuccessful && r.body()?.success == true) {
+                    leaves = r.body()?.leaves.orEmpty()
+                } else if (!r.isSuccessful) {
+                    loadError = ApiErrorParser.parse(r)
                 }
-            }
+            }.onFailure { loadError = ApiErrorParser.parse(it) }
+
+            runCatching { apiClient.api.getWorkforcePolicy() }.onSuccess { r ->
+                if (r.isSuccessful && r.body()?.success == true) {
+                    users = r.body()?.employees.orEmpty()
+                    r.body()?.policy?.let { p -> policy = p }
+                } else if (!r.isSuccessful && loadError == null) {
+                    loadError = ApiErrorParser.parse(r)
+                }
+            }.onFailure { if (loadError == null) loadError = ApiErrorParser.parse(it) }
         }
         isLoading = false
     }
 
     fun showServerFeedback(ok: Boolean, msg: String) {
-        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         if (ok) refreshTick++
     }
 
+    pendingConfirm?.let { (title, message, onConfirm) ->
+        MiraConfirmDialog(
+            title = title,
+            message = message,
+            confirmText = "تأكيد",
+            destructive = true,
+            onConfirm = {
+                pendingConfirm = null
+                onConfirm()
+            },
+            onDismiss = { pendingConfirm = null }
+        )
+    }
+
+    val pendingLeavesCount = leaves.count { it.status == "pending" }
+
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        MiraBusyProgressBar(visible = isLoading || isSubmitting)
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "إدارة الدوام والموافقات",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = GoldPrimary
-            )
+            Column {
+                Text(
+                    text = "إدارة الدوام والموافقات",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = GoldPrimary
+                )
+                if (pendingLeavesCount > 0) {
+                    Text(
+                        text = "$pendingLeavesCount طلب بانتظار المراجعة",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AmberWarn
+                    )
+                }
+            }
             IconButton(onClick = { refreshTick++ }) {
                 if (isLoading) CircularProgressIndicator(modifier = Modifier.size(20.dp), color = GoldPrimary, strokeWidth = 2.dp)
                 else Icon(Icons.Default.Refresh, contentDescription = null, tint = GoldPrimary)
             }
         }
 
+        loadError?.let { err ->
+            Spacer(Modifier.height(6.dp))
+            MiraStatusBanner(message = err, isError = true, onDismiss = { loadError = null })
+        }
+
+        Spacer(Modifier.height(6.dp))
+
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("الطلبات (${leaves.count { it.status == "pending" }})", "الموظفون (${users.size})", "السياسة").forEachIndexed { idx, title ->
+            listOf(
+                "الطلبات (${leaves.size})",
+                "الموظفون (${users.size})",
+                "السياسة"
+            ).forEachIndexed { idx, title ->
                 val active = subTab == idx
                 OutlinedButton(
                     onClick = { subTab = idx },
@@ -139,7 +195,8 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                         text = title,
                         color = if (active) GoldPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
                     )
                 }
             }
@@ -153,6 +210,14 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
             if (subTab == 0) {
+                if (!isLoading && leaves.isEmpty()) {
+                    item {
+                        MiraEmptyState(
+                            title = "لا توجد طلبات حالياً",
+                            subtitle = "ستظهر طلبات التمديد والإجازات والاستئذان هنا فور إرسالها من الموظفين."
+                        )
+                    }
+                }
                 items(leaves) { lv ->
                     val statusColor = when (lv.status) {
                         "approved" -> EmeraldOk
@@ -186,7 +251,9 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                 else -> "إجازة"
                             }
                             Text("$typeText • ${lv.startDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(lv.reason ?: "", style = MaterialTheme.typography.bodySmall)
+                            if (!lv.reason.isNullOrBlank()) {
+                                Text(lv.reason, style = MaterialTheme.typography.bodySmall)
+                            }
 
                             if (lv.status == "pending") {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -194,13 +261,19 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                         enabled = !isSubmitting,
                                         onClick = {
                                             scope.launch {
-                                                isSubmitting = true
-                                                val r = withContext(Dispatchers.IO) {
-                                                    runCatching { apiClient.api.reviewLeave(lv.id, mapOf("status" to "approved")) }.getOrNull()
+                                                guard.run {
+                                                    isSubmitting = true
+                                                    val res = withContext(Dispatchers.IO) {
+                                                        runCatching { apiClient.api.reviewLeave(lv.id, mapOf("status" to "approved")) }
+                                                    }
+                                                    isSubmitting = false
+                                                    val r = res.getOrNull()
+                                                    val ok = r?.isSuccessful == true && r.body()?.success == true
+                                                    val msg = if (ok) (r?.body()?.message ?: "تم الاعتماد")
+                                                        else if (r != null) ApiErrorParser.parse(r)
+                                                        else ApiErrorParser.parse(res.exceptionOrNull() ?: Exception("تعذر الاتصال"))
+                                                    showServerFeedback(ok, msg)
                                                 }
-                                                isSubmitting = false
-                                                val ok = r?.isSuccessful == true && r.body()?.success == true
-                                                showServerFeedback(ok, r?.body()?.message ?: if (ok) "تم الاعتماد" else "فشل الاعتماد من الخادم")
                                             }
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = EmeraldOk, contentColor = Color.White),
@@ -212,14 +285,25 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                     OutlinedButton(
                                         enabled = !isSubmitting,
                                         onClick = {
-                                            scope.launch {
-                                                isSubmitting = true
-                                                val r = withContext(Dispatchers.IO) {
-                                                    runCatching { apiClient.api.reviewLeave(lv.id, mapOf("status" to "rejected")) }.getOrNull()
+                                            pendingConfirm = Triple(
+                                                "تأكيد رفض الطلب",
+                                                "هل أنت متأكد من رفض طلب ${lv.userName ?: "الموظف"}؟ لا يمكن التراجع بعد الاعتماد."
+                                            ) {
+                                                scope.launch {
+                                                    guard.run {
+                                                        isSubmitting = true
+                                                        val res = withContext(Dispatchers.IO) {
+                                                            runCatching { apiClient.api.reviewLeave(lv.id, mapOf("status" to "rejected")) }
+                                                        }
+                                                        isSubmitting = false
+                                                        val r = res.getOrNull()
+                                                        val ok = r?.isSuccessful == true && r.body()?.success == true
+                                                        val msg = if (ok) (r?.body()?.message ?: "تم الرفض")
+                                                            else if (r != null) ApiErrorParser.parse(r)
+                                                            else ApiErrorParser.parse(res.exceptionOrNull() ?: Exception("تعذر الاتصال"))
+                                                        showServerFeedback(ok, msg)
+                                                    }
                                                 }
-                                                isSubmitting = false
-                                                val ok = r?.isSuccessful == true && r.body()?.success == true
-                                                showServerFeedback(ok, r?.body()?.message ?: if (ok) "تم الرفض" else "تعذر الرفض")
                                             }
                                         },
                                         modifier = Modifier.weight(1f)
@@ -233,6 +317,14 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                     }
                 }
             } else if (subTab == 1) {
+                if (!isLoading && users.isEmpty()) {
+                    item {
+                        MiraEmptyState(
+                            title = "لا يوجد موظفون ظاهرون حالياً",
+                            subtitle = loadError ?: "تحقق من اتصال الخادم وصلاحية الباقة ثم اضغط زر التحديث أعلى الشاشة."
+                        )
+                    }
+                }
                 items(users) { u ->
                     Surface(
                         color = ObsidianCard,
@@ -244,7 +336,7 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column {
                                     Text(u.name, fontWeight = FontWeight.Bold, color = GoldPrimary)
-                                    Text("${u.username}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(u.username, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if (u.activeExtensionMinutes > 0) {
                                     Text("تمديد نشط: ${u.activeExtensionMinutes} د", color = EmeraldOk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
@@ -257,13 +349,19 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                         enabled = !isSubmitting,
                                         onClick = {
                                             scope.launch {
-                                                isSubmitting = true
-                                                val r = withContext(Dispatchers.IO) {
-                                                    runCatching { apiClient.api.grantExtension(mapOf("user_id" to u.id, "minutes" to mins)) }.getOrNull()
+                                                guard.run {
+                                                    isSubmitting = true
+                                                    val res = withContext(Dispatchers.IO) {
+                                                        runCatching { apiClient.api.grantExtension(mapOf("user_id" to u.id, "minutes" to mins)) }
+                                                    }
+                                                    isSubmitting = false
+                                                    val r = res.getOrNull()
+                                                    val ok = r?.isSuccessful == true && r.body()?.success == true
+                                                    val msg = if (ok) (r?.body()?.message ?: "تم منح تمديد $mins دقيقة")
+                                                        else if (r != null) ApiErrorParser.parse(r)
+                                                        else ApiErrorParser.parse(res.exceptionOrNull() ?: Exception("تعذر الاتصال"))
+                                                    showServerFeedback(ok, msg)
                                                 }
-                                                isSubmitting = false
-                                                val ok = r?.isSuccessful == true && r.body()?.success == true
-                                                showServerFeedback(ok, r?.body()?.message ?: "تم إرسال الطلب")
                                             }
                                         },
                                         modifier = Modifier.weight(1f),
@@ -279,14 +377,25 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                     Button(
                                         enabled = !isSubmitting,
                                         onClick = {
-                                            scope.launch {
-                                                isSubmitting = true
-                                                val r = withContext(Dispatchers.IO) {
-                                                    runCatching { apiClient.api.cancelExtension(mapOf("user_id" to u.id)) }.getOrNull()
+                                            pendingConfirm = Triple(
+                                                "تأكيد إلغاء التمديد",
+                                                "هل تريد إلغاء التمديد النشط للموظف ${u.name} الآن؟"
+                                            ) {
+                                                scope.launch {
+                                                    guard.run {
+                                                        isSubmitting = true
+                                                        val res = withContext(Dispatchers.IO) {
+                                                            runCatching { apiClient.api.cancelExtension(mapOf("user_id" to u.id)) }
+                                                        }
+                                                        isSubmitting = false
+                                                        val r = res.getOrNull()
+                                                        val ok = r?.isSuccessful == true && r.body()?.success == true
+                                                        val msg = if (ok) (r?.body()?.message ?: "تم إلغاء التمديد")
+                                                            else if (r != null) ApiErrorParser.parse(r)
+                                                            else ApiErrorParser.parse(res.exceptionOrNull() ?: Exception("تعذر الاتصال"))
+                                                        showServerFeedback(ok, msg)
+                                                    }
                                                 }
-                                                isSubmitting = false
-                                                val ok = r?.isSuccessful == true && r.body()?.success == true
-                                                showServerFeedback(ok, r?.body()?.message ?: "تم إلغاء التمديد")
                                             }
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = CrimsonErr, contentColor = Color.White),
@@ -299,14 +408,25 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                     OutlinedButton(
                                         enabled = !isSubmitting,
                                         onClick = {
-                                            scope.launch {
-                                                isSubmitting = true
-                                                val r = withContext(Dispatchers.IO) {
-                                                    runCatching { apiClient.api.unbindDevice(mapOf("user_id" to u.id)) }.getOrNull()
+                                            pendingConfirm = Triple(
+                                                "تأكيد فك ربط الجهاز",
+                                                "سيتم فك ربط الهاتف الحالي عن حساب ${u.name} والسماح له بتسجيل الدخول من جهاز جديد. هل تريد المتابعة؟"
+                                            ) {
+                                                scope.launch {
+                                                    guard.run {
+                                                        isSubmitting = true
+                                                        val res = withContext(Dispatchers.IO) {
+                                                            runCatching { apiClient.api.unbindDevice(mapOf("user_id" to u.id)) }
+                                                        }
+                                                        isSubmitting = false
+                                                        val r = res.getOrNull()
+                                                        val ok = r?.isSuccessful == true && r.body()?.success == true
+                                                        val msg = if (ok) (r?.body()?.message ?: "تم فك ربط الجهاز")
+                                                            else if (r != null) ApiErrorParser.parse(r)
+                                                            else ApiErrorParser.parse(res.exceptionOrNull() ?: Exception("تعذر الاتصال"))
+                                                        showServerFeedback(ok, msg)
+                                                    }
                                                 }
-                                                isSubmitting = false
-                                                val ok = r?.isSuccessful == true && r.body()?.success == true
-                                                showServerFeedback(ok, r?.body()?.message ?: "تم فك ربط الجهاز")
                                             }
                                         },
                                         modifier = Modifier.weight(1f)
@@ -356,26 +476,32 @@ fun WorkforceControlScreen(apiClient: ManagerApiClient) {
                                 enabled = !isSubmitting,
                                 onClick = {
                                     scope.launch {
-                                        isSubmitting = true
-                                        val updatedPolicy = policy.copy(
-                                            enabled = enabled,
-                                            enforceGeofence = enforceGeofence,
-                                            enforceShiftWindow = enforceShiftWindow,
-                                            requireBiometricAttendance = requireBiometric,
-                                            enable5mWarning = enable5mWarning,
-                                            allowExtensionRequests = allowExtRequests,
-                                            exemptAdmin = exemptAdmin,
-                                            simulationMode = simulationMode,
-                                            radiusMeters = radiusMeters.toIntOrNull() ?: 80,
-                                            shiftStart = shiftStart.trim(),
-                                            shiftEnd = shiftEnd.trim()
-                                        )
-                                        val r = withContext(Dispatchers.IO) {
-                                            runCatching { apiClient.api.saveWorkforcePolicy(updatedPolicy) }.getOrNull()
+                                        guard.run {
+                                            isSubmitting = true
+                                            val updatedPolicy = policy.copy(
+                                                enabled = enabled,
+                                                enforceGeofence = enforceGeofence,
+                                                enforceShiftWindow = enforceShiftWindow,
+                                                requireBiometricAttendance = requireBiometric,
+                                                enable5mWarning = enable5mWarning,
+                                                allowExtensionRequests = allowExtRequests,
+                                                exemptAdmin = exemptAdmin,
+                                                simulationMode = simulationMode,
+                                                radiusMeters = radiusMeters.toIntOrNull() ?: 80,
+                                                shiftStart = shiftStart.trim(),
+                                                shiftEnd = shiftEnd.trim()
+                                            )
+                                            val res = withContext(Dispatchers.IO) {
+                                                runCatching { apiClient.api.saveWorkforcePolicy(updatedPolicy) }
+                                            }
+                                            isSubmitting = false
+                                            val r = res.getOrNull()
+                                            val ok = r?.isSuccessful == true && r.body()?.success == true
+                                            val msg = if (ok) (r?.body()?.message ?: "تم حفظ السياسة على الخادم")
+                                                else if (r != null) ApiErrorParser.parse(r)
+                                                else ApiErrorParser.parse(res.exceptionOrNull() ?: Exception("تعذر الاتصال"))
+                                            showServerFeedback(ok, msg)
                                         }
-                                        isSubmitting = false
-                                        val ok = r?.isSuccessful == true && r.body()?.success == true
-                                        showServerFeedback(ok, r?.body()?.message ?: if (ok) "تم حفظ السياسة على الخادم" else "فشل الحفظ")
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = Color(0xFF0A101D)),

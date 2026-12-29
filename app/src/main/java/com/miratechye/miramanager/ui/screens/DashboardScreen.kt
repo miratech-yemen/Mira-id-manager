@@ -6,7 +6,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import com.miratechye.miramanager.core.ui.MiraBusyProgressBar
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,10 +62,11 @@ fun DashboardScreen(
     var totalTrackedGrams by remember { mutableDoubleStateOf(0.0) }
     var unassignedItemsCount by remember { mutableIntStateOf(0) }
     var lastSyncLabel by remember { mutableStateOf("") }
+    var liveFeed by remember { mutableStateOf<List<AuditLogDto>>(emptyList()) }
 
     LaunchedEffect(selectedBranchId) {
         while (true) {
-            kotlinx.coroutines.delay(30_000L)
+            kotlinx.coroutines.delay(15_000L)
             refreshTick++
         }
     }
@@ -108,6 +112,10 @@ fun DashboardScreen(
             runCatching { apiClient.api.getGates() }.getOrNull()?.body()?.let {
                 gatesCount = it.data.ifEmpty { it.gates }.size
             }
+            runCatching { apiClient.api.getAuditLogs(mapOf("per_page" to "6")) }.getOrNull()?.body()?.let {
+                val items = it.data.ifEmpty { it.logs }
+                if (items.isNotEmpty()) liveFeed = items.take(6)
+            }
         }
         isLoading = false
     }
@@ -118,7 +126,7 @@ fun DashboardScreen(
     }
 
     data class HubTile(val title: String, val sub: String, val icon: ImageVector, val color: Color, val route: String, val subTab: Int = 0)
-    val modules = listOf(
+    val modules = listOfNotNull(
         // الصف 1 — نبض الصالة اليومي
         HubTile("العُهد والتدوير", "الورديات والاستلام والتسليم", Icons.Default.SwapHoriz, GoldPrimary, "custody_rotation"),
         HubTile("المبيعات والمرتجعات", "الفواتير والاسترجاع", Icons.Default.PointOfSale, EmeraldOk, "operations", 0),
@@ -127,7 +135,7 @@ fun DashboardScreen(
         HubTile("البوابات وRFID", "الأمن والتدقيق", Icons.Default.Security, CrimsonErr, "gates_audit"),
         // الصف 3 — الحركة اليومية
         HubTile("المشتريات والكسر", "الفواتير والحاسبة", Icons.Default.ShoppingBag, AmberWarn, "operations", 2),
-        HubTile("المحاسبة والقيود", "الدليل والسندات", Icons.Default.AccountBalance, GoldPrimary, "accounting"),
+        if (session.canViewAccounting) HubTile("المحاسبة والقيود", "الدليل والسندات", Icons.Default.AccountBalance, GoldPrimary, "accounting") else null,
         // الصف 4 — الفريق والإدارة
         HubTile("الحضور والتمديد", "الموافقات والنطاق", Icons.Default.Fingerprint, GoldPrimary, "workforce"),
         HubTile("المستخدمون والفروع", "الصلاحيات والتراخيص", Icons.Default.ManageAccounts, AmberWarn, "users_branches"),
@@ -255,6 +263,80 @@ fun DashboardScreen(
                 DashKpi(Modifier.weight(1f), "الفواتير", "$salesCount", EmeraldOk) { onNavigateModule("operations", 0) }
                 DashKpi(Modifier.weight(1f), "المخزون", "$catalogCount", GoldPrimary) { onNavigateModule("operations", 1) }
                 DashKpi(Modifier.weight(1f), "البوابات", "$gatesCount", EmeraldOk) { onNavigateModule("gates_audit", 0) }
+            }
+        }
+
+        item {
+            MiraBusyProgressBar(visible = isLoading)
+        }
+
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuickPill("التقارير / PDF", Icons.Default.PictureAsPdf, GoldPrimary) { onNavigateModule("reports", 0) }
+                QuickPill("العُهد والتدوير", Icons.Default.SwapHoriz, EmeraldOk) { onNavigateModule("custody_rotation", 0) }
+                QuickPill("البوابات والتدقيق", Icons.Default.Security, CrimsonErr) { onNavigateModule("gates_audit", 0) }
+                QuickPill("الدوام والموافقات", Icons.Default.Fingerprint, AmberWarn) { onNavigateModule("workforce", 0) }
+                if (session.canViewAccounting) {
+                    QuickPill("المحاسبة", Icons.Default.AccountBalance, GoldPrimary) { onNavigateModule("accounting", 0) }
+                }
+            }
+        }
+
+        item {
+            Surface(
+                color = ObsidianCard,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, EmeraldOk.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth().clickable { onNavigateModule("gates_audit", 2) }
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(EmeraldOk))
+                            Text("المراقبة الحية للمعرض", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = EmeraldOk)
+                        }
+                        Text(
+                            if (lastSyncLabel.isNotBlank()) "تحديث حي • $lastSyncLabel" else "كل 15 ثانية",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted
+                        )
+                    }
+                    if (liveFeed.isEmpty()) {
+                        Text("لا توجد حركات مسجلة مؤخراً في السجل الحي.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    } else {
+                        liveFeed.take(4).forEach { ev ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = ev.description?.takeIf { it.isNotBlank() } ?: ev.action,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.size(8.dp))
+                                Text(
+                                    text = (ev.createdAt ?: "").takeLast(8).ifBlank { ev.userName.orEmpty() },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = GoldPrimary,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -397,5 +479,47 @@ private fun GoldRateChip(modifier: Modifier, karat: String, rate: Double, color:
             color = color,
             maxLines = 1
         )
+    }
+}
+
+
+@Composable
+private fun QuickPill(label: String, icon: ImageVector, color: Color, onClick: () -> Unit) {
+    Surface(
+        color = color.copy(alpha = 0.14f),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.40f)),
+        modifier = Modifier.clickable { onClick() }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = color, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+@Composable
+fun RestrictedAccessCard(title: String, message: String) {
+    Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Surface(
+            color = ObsidianCard,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, CrimsonErr.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(Icons.Default.Lock, contentDescription = null, tint = CrimsonErr, modifier = Modifier.size(40.dp))
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = CrimsonErr)
+                Text(message, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            }
+        }
     }
 }

@@ -330,12 +330,15 @@ fun UsersBranchesScreen(api: ManagerApiService) {
                     }
                     if (branches.isNotEmpty()) {
                         Text("الفرع:", style = MaterialTheme.typography.labelSmall, color = GoldPrimary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            branches.take(3).forEach { b ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            branches.forEach { b ->
                                 FilterChip(
                                     selected = selectedBranchId == b.id,
                                     onClick = { selectedBranchId = b.id },
-                                    label = { Text(b.nameAr.ifBlank { b.name }, style = MaterialTheme.typography.labelSmall) }
+                                    label = { Text(b.nameAr.ifBlank { b.name }, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) }
                                 )
                             }
                         }

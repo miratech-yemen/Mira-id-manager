@@ -24,6 +24,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import android.widget.Toast
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.TableChart
+import com.miratechye.miramanager.core.export.ReportExporter
 import com.miratechye.miramanager.core.network.ApiErrorParser
 import com.miratechye.miramanager.core.network.ManagerApiService
 import com.miratechye.miramanager.ui.theme.*
@@ -322,41 +327,69 @@ fun ReportsCenterScreen(api: ManagerApiService) {
                     maxLines = 1
                 )
             }
-            OutlinedButton(
-                enabled = reportData != null,
-                onClick = {
-                    val sb = StringBuilder()
-                    sb.appendLine("📊 تقرير MIRA ID: ${activeReport.label}")
-                    sb.appendLine("الفترة: $fromDate → $toDate")
-                    sb.appendLine("────────────────")
-                    if (kpiPairs.isNotEmpty()) {
-                        sb.appendLine("المؤشرات الرئيسية:")
-                        kpiPairs.forEach { (k, v) -> sb.appendLine("• ${arLabel(k)}: ${fmtValue(v)}") }
-                    }
-                    sections.forEach { sec ->
-                        sb.appendLine("")
-                        sb.appendLine("${sec.title} (${sec.rows.size}):")
-                        sec.rows.take(25).forEach { row ->
-                            val line = row.entrySet()
-                                .filter { it.value.isJsonPrimitive }
-                                .joinToString(" | ") { "${arLabel(it.key)}: ${fmtValue(it.value.asString)}" }
-                            sb.appendLine("- $line")
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(
+                    enabled = reportData != null,
+                    onClick = {
+                        runCatching {
+                            val secPairs = sections.map { s ->
+                                s.title to s.rows.map { r ->
+                                    r.entrySet().filter { it.value.isJsonPrimitive }
+                                        .joinToString(" | ") { "${arLabel(it.key)}: ${fmtValue(it.value.asString)}" }
+                                }
+                            }
+                            val file = ReportExporter.generatePdf(
+                                ctx, activeReport.label, "$fromDate → $toDate",
+                                kpiPairs.map { (k, v) -> arLabel(k) to fmtValue(v) }, secPairs
+                            )
+                            ReportExporter.shareFile(ctx, file, "application/pdf", "مشاركة تقرير PDF")
+                        }.onFailure {
+                            Toast.makeText(ctx, "تعذّر إنشاء PDF: ${it.message}", Toast.LENGTH_LONG).show()
                         }
                     }
-                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "تقرير ${activeReport.label}")
-                        putExtra(Intent.EXTRA_TEXT, sb.toString())
+                ) { Icon(Icons.Default.PictureAsPdf, contentDescription = "PDF", tint = if (reportData != null) CrimsonErr else TextMuted) }
+
+                IconButton(
+                    enabled = reportData != null,
+                    onClick = {
+                        runCatching {
+                            val secPairs = sections.map { s ->
+                                s.title to s.rows.map { r ->
+                                    r.entrySet().filter { it.value.isJsonPrimitive }
+                                        .joinToString(" | ") { "${arLabel(it.key)}: ${fmtValue(it.value.asString)}" }
+                                }
+                            }
+                            val file = ReportExporter.generateCsv(
+                                ctx, activeReport.label, "$fromDate → $toDate",
+                                kpiPairs.map { (k, v) -> arLabel(k) to fmtValue(v) }, secPairs
+                            )
+                            ReportExporter.shareFile(ctx, file, "text/csv", "تصدير ملف CSV")
+                        }.onFailure {
+                            Toast.makeText(ctx, "تعذّر إنشاء CSV: ${it.message}", Toast.LENGTH_LONG).show()
+                        }
                     }
-                    ctx.startActivity(Intent.createChooser(shareIntent, "مشاركة التقرير"))
-                },
-                border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.55f)),
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-            ) {
-                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp), tint = GoldPrimary)
-                Spacer(Modifier.size(5.dp))
-                Text("تصدير", color = GoldPrimary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                ) { Icon(Icons.Default.TableChart, contentDescription = "CSV", tint = if (reportData != null) EmeraldOk else TextMuted) }
+
+                IconButton(
+                    enabled = reportData != null,
+                    onClick = {
+                        runCatching {
+                            val secPairs = sections.map { s ->
+                                s.title to s.rows.map { r ->
+                                    r.entrySet().filter { it.value.isJsonPrimitive }
+                                        .joinToString(" | ") { "${arLabel(it.key)}: ${fmtValue(it.value.asString)}" }
+                                }
+                            }
+                            val file = ReportExporter.generatePdf(
+                                ctx, activeReport.label, "$fromDate → $toDate",
+                                kpiPairs.map { (k, v) -> arLabel(k) to fmtValue(v) }, secPairs
+                            )
+                            ReportExporter.printPdf(ctx, file, "تقرير ${activeReport.label}")
+                        }.onFailure {
+                            Toast.makeText(ctx, "تعذّرت الطباعة: ${it.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                ) { Icon(Icons.Default.Print, contentDescription = "Print", tint = if (reportData != null) GoldPrimary else TextMuted) }
             }
         }
 
