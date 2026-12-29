@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.miratechye.miramanager.core.network.*
+import com.miratechye.miramanager.core.ui.*
 import com.miratechye.miramanager.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -58,18 +59,26 @@ fun UsersBranchesScreen(api: ManagerApiService) {
         isLoading = false
     }
 
+    val actionGuard = rememberActionGuard()
     fun runAction(successText: String, block: suspend () -> retrofit2.Response<GenericResponse>) {
-        scope.launch {
+        actionGuard.runExclusive(
+            scope = scope,
+            key = successText,
+            onBlocked = {
+                Toast.makeText(context, "يوجد إجراء آخر قيد التنفيذ حالياً — يُرجى الانتظار لحظة", Toast.LENGTH_SHORT).show()
+            }
+        ) {
             val res = withContext(Dispatchers.IO) { runCatching { block() }.getOrNull() }
             val body = res?.body()
-            val msg = if (res?.isSuccessful == true && body?.success != false) {
+            val ok = res?.isSuccessful == true && body?.success != false
+            val msg = if (ok) {
                 body?.message ?: successText
             } else {
-                body?.message ?: body?.error ?: "تعذر تنفيذ العملية"
+                ApiErrorParser.parse(res, body?.message ?: body?.error ?: "تعذر تنفيذ العملية")
             }
             statusMsg = msg
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-            refreshTick++
+            Toast.makeText(context, msg, if (ok) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+            if (ok) refreshTick++
         }
     }
 

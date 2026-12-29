@@ -20,6 +20,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -273,16 +280,24 @@ class MainActivity : FragmentActivity() {
                                     }
                                 } else if (bottomTabIndex == 3) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        FilterChip(selected = activeRoute == "reports", onClick = { activeRoute = "reports" }, label = { Text("مركز التقارير (28+)", fontWeight = FontWeight.Bold) })
-                                        FilterChip(selected = activeRoute == "gates_audit", onClick = { activeRoute = "gates_audit" }, label = { Text("البوابات وRFID والتدقيق", fontWeight = FontWeight.Bold) })
+                                        FilterChip(selected = activeRoute == "reports", onClick = { activeRoute = "reports" }, label = { Text("مركز التقارير", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) })
+                                        FilterChip(selected = activeRoute == "gates_audit", onClick = { activeRoute = "gates_audit" }, label = { Text("البوابات والتدقيق", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) })
                                     }
                                 }
 
                                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                    when (activeRoute) {
+                                    AnimatedContent(
+                                        targetState = activeRoute,
+                                        transitionSpec = {
+                                            (fadeIn(tween(180)) + slideInHorizontally(tween(180)) { it / 14 })
+                                                .togetherWith(fadeOut(tween(130)) + slideOutHorizontally(tween(130)) { -it / 14 })
+                                        },
+                                        label = "route_transition"
+                                    ) { currentRoute ->
+                                    when (currentRoute) {
                                         "dashboard" -> DashboardScreen(
                                             apiClient = app.apiClient,
                                             session = session,
@@ -318,6 +333,7 @@ class MainActivity : FragmentActivity() {
                                                 }
                                             }
                                         )
+                                    }
                                     }
                                 }
                             }

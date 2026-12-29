@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.miratechye.miramanager.core.network.*
+import com.miratechye.miramanager.core.ui.*
 import com.miratechye.miramanager.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -61,7 +62,7 @@ fun CustodyZonesScreen(api: ManagerApiService) {
                 }
             } else {
                 isErr = true
-                statusMsg = "تعذّر تحميل مواقع العُهد"
+                statusMsg = ApiErrorParser.parse(res, "تعذّر تحميل مواقع العُهد")
             }
             isLoading = false
         }
@@ -404,7 +405,7 @@ fun CustodyZonesScreen(api: ManagerApiService) {
                                         loadZones()
                                     } else {
                                         isErr = true
-                                        statusMsg = "تعذّر تحديث حالة الموقع"
+                                        statusMsg = ApiErrorParser.parse(res, "تعذّر تحديث حالة الموقع")
                                     }
                                 }
                             },
