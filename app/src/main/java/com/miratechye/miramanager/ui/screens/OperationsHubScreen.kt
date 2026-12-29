@@ -17,6 +17,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.miratechye.miramanager.core.network.*
+import com.miratechye.miramanager.core.ui.MiraConfirmDialog
+import com.miratechye.miramanager.core.ui.MiraEmptyState
+import com.miratechye.miramanager.core.ui.rememberActionGuard
 import com.miratechye.miramanager.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -42,6 +45,10 @@ fun OperationsHubScreen(
     var refundCondition by remember { mutableStateOf("in_stock") }
 
     var searchQuery by remember { mutableStateOf("") }
+    val guard = rememberActionGuard()
+    var showArchived by remember { mutableStateOf(false) }
+    var archivedCatalog by remember { mutableStateOf<List<CatalogItemDto>>(emptyList()) }
+    var pendingConfirm by remember { mutableStateOf<Triple<String, String, () -> Unit>?>(null) }
     var catalog by remember { mutableStateOf<List<CatalogItemDto>>(emptyList()) }
     var sessions by remember { mutableStateOf<List<InventorySessionDto>>(emptyList()) }
     var purchases by remember { mutableStateOf<List<PurchaseRecordDto>>(emptyList()) }
@@ -58,12 +65,28 @@ fun OperationsHubScreen(
                 0 -> runCatching { apiClient.api.getPosSales() }.getOrNull()?.body()?.let { sales = it.resolvedSales() }
                 1 -> {
                     runCatching { apiClient.api.getExpectedCatalog(searchQuery.ifBlank { null }) }.getOrNull()?.body()?.let { catalog = it.resolvedItems() }
+                    runCatching { apiClient.api.getArchivedItems(searchQuery.ifBlank { null }) }.getOrNull()?.body()?.let { archivedCatalog = it.resolvedItems() }
                     runCatching { apiClient.api.getInventorySessions() }.getOrNull()?.body()?.let { sessions = it.sessions.ifEmpty { it.data } }
                 }
                 2 -> runCatching { apiClient.api.getPurchasesList() }.getOrNull()?.body()?.let { purchases = it.data.ifEmpty { it.purchases } }
             }
         }
         isLoading = false
+    }
+
+    pendingConfirm?.let { (title, message, onConfirm) ->
+        MiraConfirmDialog(
+            title = title,
+            message = message,
+            confirmLabel = "تأكيد التنفيذ",
+            destructive = title.contains("أرشفة") || title.contains("حذف") || title.contains("إغلاق"),
+            isLoading = guard.isBusy,
+            onConfirm = {
+                pendingConfirm = null
+                onConfirm()
+            },
+            onDismiss = { pendingConfirm = null }
+        )
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -197,10 +220,15 @@ fun OperationsHubScreen(
                                     if (sess.status == "open") {
                                         Button(
                                             onClick = {
-                                                scope.launch {
-                                                    val r = withContext(Dispatchers.IO) { runCatching { apiClient.api.closeInventorySession(sess.id) }.getOrNull() }
-                                                    statusBanner = r?.body()?.message ?: "تم إغلاق الجلسة"
-                                                    refreshTick++
+                                                pendingConfirm = Triple(
+                                                    "تأكيد إغلاق جلسة الجرد",
+                                                    "هل تريد إغلاق جلسة الجرد ${sess.sessionCode ?: "#${sess.id}"} نهائياً؟"
+                                                ) {
+                                                    guard.runExclusive(scope, "close_sess_${sess.id}") {
+                                                        val r = withContext(Dispatchers.IO) { runCatching { apiClient.api.closeInventorySession(sess.id) }.getOrNull() }
+                                                        statusBanner = if (r?.isSuccessful == true && r.body()?.success == true) (r.body()?.message ?: "تم إغلاق الجلسة") else ApiErrorParser.parse(r)
+                                                        refreshTick++
+                                                    }
                                                 }
                                             },
                                             colors = ButtonDefaults.buttonColors(containerColor = AmberWarn, contentColor = Color(0xFF0A101D))
@@ -214,29 +242,99 @@ fun OperationsHubScreen(
                     }
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, label = { Text("بحث في المخزون (اسم أو EPC)") }, singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, label = { Text(if (showArchived) "بحث في الأرشيف" else "بحث في المخزون (اسم أو EPC)") }, singleLine = true, modifier = Modifier.weight(1f))
                             IconButton(onClick = { refreshTick++ }) { Icon(Icons.Default.Search, contentDescription = null, tint = GoldPrimary) }
                         }
+                        Spacer(Modifier.height(6.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = !showArchived,
+                                onClick = { showArchived = false },
+                                label = { Text("المخزون (${catalog.size})", fontWeight = FontWeight.Bold, maxLines = 1) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            FilterChip(
+                                selected = showArchived,
+                                onClick = { showArchived = true; refreshTick++ },
+                                label = { Text("الأرشيف (${archivedCatalog.size})", fontWeight = FontWeight.Bold, maxLines = 1) },
+                                leadingIcon = { Icon(Icons.Default.RestoreFromTrash, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
-                    items(catalog.take(40)) { item ->
-                        Surface(
-                            color = ObsidianCard,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.2f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(item.itemTitle, fontWeight = FontWeight.Bold, color = GoldPrimary)
-                                    Text("${item.goldKarat} • ${item.netWeightGrams} جم • ${item.rfidEpc}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                                }
-                                IconButton(onClick = {
-                                    scope.launch {
-                                        val r = withContext(Dispatchers.IO) { runCatching { apiClient.api.deleteItem(item.id) }.getOrNull() }
-                                        statusBanner = r?.body()?.message ?: "تم حذف القطعة"
-                                        refreshTick++
+                    if (showArchived) {
+                        if (!isLoading && archivedCatalog.isEmpty()) {
+                            item {
+                                MiraEmptyState(
+                                    title = "الأرشيف فارغ",
+                                    subtitle = "لا توجد قطع مؤرشفة حالياً. أي قطعة تُؤرشف ستظهر هنا ويمكن استعادتها بنقرة واحدة."
+                                )
+                            }
+                        }
+                        items(archivedCatalog.take(60)) { item ->
+                            Surface(
+                                color = ObsidianCard,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, AmberWarn.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(item.itemTitle, fontWeight = FontWeight.Bold, color = AmberWarn)
+                                        Text("${item.goldKarat} • ${item.netWeightGrams} جم • ${item.rfidEpc}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
                                     }
-                                }) { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = CrimsonErr) }
+                                    OutlinedButton(
+                                        enabled = !guard.isBusy,
+                                        onClick = {
+                                            pendingConfirm = Triple(
+                                                "تأكيد استعادة القطعة",
+                                                "هل تريد استعادة «${item.itemTitle}» إلى المخزون النشط؟"
+                                            ) {
+                                                guard.runExclusive(scope, "restore_${item.id}") {
+                                                    val r = withContext(Dispatchers.IO) { runCatching { apiClient.api.restoreItem(item.id) }.getOrNull() }
+                                                    statusBanner = if (r?.isSuccessful == true && r.body()?.success == true) (r.body()?.message ?: "تمت استعادة القطعة بنجاح") else ApiErrorParser.parse(r)
+                                                    refreshTick++
+                                                }
+                                            }
+                                        },
+                                        border = BorderStroke(1.dp, EmeraldOk)
+                                    ) {
+                                        Icon(Icons.Default.RestoreFromTrash, contentDescription = null, tint = EmeraldOk, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.size(4.dp))
+                                        Text("استعادة", color = EmeraldOk, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        items(catalog.take(40)) { item ->
+                            Surface(
+                                color = ObsidianCard,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.2f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(item.itemTitle, fontWeight = FontWeight.Bold, color = GoldPrimary)
+                                        Text("${item.goldKarat} • ${item.netWeightGrams} جم • ${item.rfidEpc}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                    }
+                                    IconButton(
+                                        enabled = !guard.isBusy,
+                                        onClick = {
+                                            pendingConfirm = Triple(
+                                                "تأكيد أرشفة القطعة",
+                                                "هل أنت متأكد من أرشفة «${item.itemTitle}» (${item.rfidEpc})؟ يمكنك استعادتها لاحقاً من تبويب الأرشيف."
+                                            ) {
+                                                guard.runExclusive(scope, "del_${item.id}") {
+                                                    val r = withContext(Dispatchers.IO) { runCatching { apiClient.api.deleteItem(item.id) }.getOrNull() }
+                                                    statusBanner = if (r?.isSuccessful == true && r.body()?.success == true) (r.body()?.message ?: "تم أرشفة القطعة بنجاح") else ApiErrorParser.parse(r)
+                                                    refreshTick++
+                                                }
+                                            }
+                                        }
+                                    ) { Icon(Icons.Default.DeleteOutline, contentDescription = "أرشفة", tint = CrimsonErr) }
+                                }
                             }
                         }
                     }

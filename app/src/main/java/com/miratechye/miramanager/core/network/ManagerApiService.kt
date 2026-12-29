@@ -229,6 +229,12 @@ interface ManagerApiService {
     @DELETE("api/v1/items/{id}")
     suspend fun deleteItem(@Path("id") id: Int): Response<GenericResponse>
 
+    @GET("api/v1/items/archived")
+    suspend fun getArchivedItems(@Query("search") search: String? = null): Response<InventoryCatalogResponse>
+
+    @POST("api/v1/items/{id}/restore")
+    suspend fun restoreItem(@Path("id") id: Int): Response<GenericResponse>
+
     @GET("api/v1/inventory/sessions")
     suspend fun getInventorySessions(): Response<InventorySessionsResponse>
 
