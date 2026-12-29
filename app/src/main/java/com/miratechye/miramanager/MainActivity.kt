@@ -56,6 +56,35 @@ class MainActivity : FragmentActivity() {
                     var pendingLeavesBadge by remember { mutableIntStateOf(0) }
                     var pendingCustodyBadge by remember { mutableIntStateOf(0) }
 
+                    // Wire centralized 401 unauthorized auto-logout
+                    LaunchedEffect(Unit) {
+                        app.apiClient.onUnauthorized = {
+                            runOnUiThread {
+                                app.sessionStore.clearSession()
+                                app.apiClient.updateCredentials(session.serverUrl, "", null)
+                                session = app.sessionStore.loadSession()
+                                unlocked = false
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "انتهت صلاحية الجلسة — يُرجى تسجيل الدخول مجدداً",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+
+                    // Auto-lock with biometrics when returning from background
+                    val mainLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                    DisposableEffect(mainLifecycle, session.biometricLockEnabled, session.isLoggedIn) {
+                        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && session.isLoggedIn && session.biometricLockEnabled) {
+                                unlocked = false
+                            }
+                        }
+                        mainLifecycle.lifecycle.addObserver(obs)
+                        onDispose { mainLifecycle.lifecycle.removeObserver(obs) }
+                    }
+
                     LaunchedEffect(session.isLoggedIn, unlocked) {
                         if (session.isLoggedIn && !unlocked && BiometricUnlockHelper.isAvailable(this@MainActivity)) {
                             BiometricUnlockHelper.authenticate(

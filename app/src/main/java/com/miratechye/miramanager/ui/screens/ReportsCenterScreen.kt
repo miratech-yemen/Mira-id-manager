@@ -8,7 +8,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import android.content.Intent
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -85,6 +88,7 @@ fun ReportsCenterScreen(api: ManagerApiService) {
 
     val currentReports = REPORT_CATEGORIES[catIndex].second
     val activeReport = currentReports.getOrElse(reportIndex) { currentReports.first() }
+    val ctx = LocalContext.current
 
     LaunchedEffect(catIndex, reportIndex, refreshTick) {
         isLoading = true
@@ -128,6 +132,51 @@ fun ReportsCenterScreen(api: ManagerApiService) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "${activeReport.label} ($fromDate → $toDate)",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = GoldPrimary
+            )
+            OutlinedButton(
+                enabled = reportData != null,
+                onClick = {
+                    val sb = StringBuilder()
+                    sb.appendLine("📊 تقرير MIRA ID: ${activeReport.label}")
+                    sb.appendLine("الفترة: $fromDate → $toDate")
+                    sb.appendLine("────────────────")
+                    scalarPairs.forEach { (k, v) -> sb.appendLine("• $k: $v") }
+                    if (listRows.isNotEmpty()) {
+                        sb.appendLine("")
+                        sb.appendLine("التفاصيل (${listRows.size} سجل):")
+                        listRows.take(30).forEach { row ->
+                            val line = row.entrySet()
+                                .filter { it.value.isJsonPrimitive }
+                                .joinToString(" | ") { "${it.key}: ${it.value.asString}" }
+                            sb.appendLine("- $line")
+                        }
+                    }
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "تقرير ${activeReport.label}")
+                        putExtra(Intent.EXTRA_TEXT, sb.toString())
+                    }
+                    ctx.startActivity(Intent.createChooser(shareIntent, "مشاركة / تصدير التقرير"))
+                },
+                border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.5f)),
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp), tint = GoldPrimary)
+                Spacer(Modifier.size(6.dp))
+                Text("مشاركة / تصدير", color = GoldPrimary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)

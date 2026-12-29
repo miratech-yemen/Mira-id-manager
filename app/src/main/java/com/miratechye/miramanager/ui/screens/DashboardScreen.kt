@@ -55,6 +55,17 @@ fun DashboardScreen(
     var custodyRejectedCount by remember { mutableIntStateOf(0) }
     var ratesUpdatedAt by remember { mutableStateOf("") }
     var ratesRefreshing by remember { mutableStateOf(false) }
+    var totalTrackedItems by remember { mutableIntStateOf(0) }
+    var totalTrackedGrams by remember { mutableDoubleStateOf(0.0) }
+    var unassignedItemsCount by remember { mutableIntStateOf(0) }
+    var lastSyncLabel by remember { mutableStateOf("") }
+
+    LaunchedEffect(selectedBranchId) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000L)
+            refreshTick++
+        }
+    }
 
     LaunchedEffect(refreshTick, selectedBranchId) {
         isLoading = true
@@ -76,6 +87,14 @@ fun DashboardScreen(
                 custodyRejectedCount = st.rejectedCount
                 custodyPinRate = st.pinVerificationRate
             }
+            runCatching { apiClient.api.getCustodyZonesSummary() }.getOrNull()?.body()?.let { zs ->
+                if (zs.success) {
+                    totalTrackedItems = zs.zones.sumOf { it.itemsCount }
+                    totalTrackedGrams = zs.zones.sumOf { it.netWeightG }
+                    unassignedItemsCount = zs.unassignedItemsCount
+                }
+            }
+            lastSyncLabel = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
             runCatching { apiClient.api.getWorkforcePolicy() }.getOrNull()?.body()?.let { wfPolicy = it }
             runCatching { apiClient.api.getWorkforceLeaves() }.getOrNull()?.body()?.let { lv ->
                 pendingLeaves = lv.leaves.filter { it.status == "pending" }
@@ -158,6 +177,57 @@ fun DashboardScreen(
                     IconButton(onClick = { refreshTick++ }) {
                         if (isLoading) CircularProgressIndicator(modifier = Modifier.size(20.dp), color = GoldPrimary, strokeWidth = 2.dp)
                         else Icon(Icons.Default.Refresh, contentDescription = null, tint = GoldPrimary)
+                    }
+                }
+            }
+        }
+
+        item {
+            Surface(
+                color = ObsidianCard,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onNavigateModule("custody_zones", 0) }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            "نبض العُهد والمواقع الحي" + if (lastSyncLabel.isNotBlank()) " • $lastSyncLabel" else "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GoldPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "$totalTrackedItems قطعة موزّعة • ${"%.2f".format(totalTrackedGrams)} جم صافي",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        if (unassignedItemsCount > 0) {
+                            Text(
+                                "تنبيه: $unassignedItemsCount قطعة بدون موقع عهدة محدد",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AmberWarn
+                            )
+                        }
+                    }
+                    Surface(
+                        color = GoldPrimary.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            "التفاصيل",
+                            color = GoldPrimary,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
                     }
                 }
             }
