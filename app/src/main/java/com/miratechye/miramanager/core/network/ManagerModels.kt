@@ -825,3 +825,48 @@ data class CustodyZoneUpsertRequest(
     @SerializedName("is_active") val isActive: Boolean = true,
     @SerializedName("branch_id") val branchId: Int? = null
 )
+
+
+data class CustodyZoneSummaryItemDto(
+    val id: Int = 0,
+    @SerializedName("name_ar") val nameAr: String = "",
+    @SerializedName("name_en") val nameEn: String? = null,
+    val label: String = "",
+    @SerializedName("items_count") val itemsCount: Int = 0,
+    @SerializedName("net_weight_g") val netWeightG: Double = 0.0,
+    @SerializedName("gross_weight_g") val grossWeightG: Double = 0.0,
+    @SerializedName("current_holder_name") val currentHolderName: String? = null,
+    @SerializedName("scheduled_user_name") val scheduledUserName: String? = null,
+    @SerializedName("rotation_status") val rotationStatus: String? = null
+)
+
+data class CustodyZoneSummaryResponse(
+    val success: Boolean = false,
+    val date: String = "",
+    val shift: String = "",
+    val zones: List<CustodyZoneSummaryItemDto> = emptyList(),
+    @SerializedName("unassigned_items_count") val unassignedItemsCount: Int = 0,
+    @SerializedName("unassigned_net_weight_g") val unassignedNetWeightG: Double = 0.0
+)
+
+data class CustodyZoneJewelryItemDto(
+    val id: Int = 0,
+    @SerializedName("item_title") val itemTitle: String = "",
+    @SerializedName("item_type") val itemType: String? = null,
+    @SerializedName("gold_karat") val goldKarat: String = "",
+    @SerializedName("net_weight_grams") val netWeightGrams: Double = 0.0,
+    @SerializedName("gross_weight_grams") val grossWeightGrams: Double = 0.0,
+    @SerializedName("serial_number") val serialNumber: String? = null,
+    @SerializedName("rfid_epc") val rfidEpc: String? = null,
+    @SerializedName("vault_status") val vaultStatus: String = "",
+    @SerializedName("current_location") val currentLocation: String = "",
+    @SerializedName("holder_name") val holderName: String? = null
+)
+
+data class CustodyZoneItemsResponse(
+    val success: Boolean = false,
+    @SerializedName("items_count") val itemsCount: Int = 0,
+    @SerializedName("net_weight_g") val netWeightG: Double = 0.0,
+    @SerializedName("gross_weight_g") val grossWeightG: Double = 0.0,
+    val items: List<CustodyZoneJewelryItemDto> = emptyList()
+)

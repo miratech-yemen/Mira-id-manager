@@ -35,6 +35,12 @@ fun CustodyZonesScreen(api: ManagerApiService) {
     var nameAr by remember { mutableStateOf("") }
     var nameEn by remember { mutableStateOf("") }
     var sortOrder by remember { mutableStateOf("0") }
+    var summaryById by remember { mutableStateOf<Map<Int, CustodyZoneSummaryItemDto>>(emptyMap()) }
+    var unassignedCount by remember { mutableIntStateOf(0) }
+    var unassignedWeight by remember { mutableDoubleStateOf(0.0) }
+    var inspectingZone by remember { mutableStateOf<CustodyZoneDto?>(null) }
+    var zoneItems by remember { mutableStateOf<List<CustodyZoneJewelryItemDto>>(emptyList()) }
+    var loadingItems by remember { mutableStateOf(false) }
 
     fun loadZones() {
         scope.launch {
@@ -44,6 +50,15 @@ fun CustodyZonesScreen(api: ManagerApiService) {
             }
             if (res?.isSuccessful == true && res.body()?.success == true) {
                 zones = res.body()!!.data
+                val sumRes = withContext(Dispatchers.IO) {
+                    runCatching { api.getCustodyZonesSummary() }.getOrNull()
+                }
+                if (sumRes?.isSuccessful == true && sumRes.body()?.success == true) {
+                    val sb = sumRes.body()!!
+                    summaryById = sb.zones.associateBy { it.id }
+                    unassignedCount = sb.unassignedItemsCount
+                    unassignedWeight = sb.unassignedNetWeightG
+                }
             } else {
                 isErr = true
                 statusMsg = "تعذّر تحميل مواقع العُهد"
@@ -52,7 +67,12 @@ fun CustodyZonesScreen(api: ManagerApiService) {
         }
     }
 
-    LaunchedEffect(Unit) { loadZones() }
+    LaunchedEffect(Unit) {
+        while (true) {
+            loadZones()
+            kotlinx.coroutines.delay(25_000L)
+        }
+    }
 
     val filtered = remember(zones, search) {
         val q = search.trim()
@@ -278,11 +298,72 @@ fun CustodyZonesScreen(api: ManagerApiService) {
                         }
                     }
 
+                    val st = summaryById[z.id]
                     Text(
                         "الفرع: ${z.branchId?.let { "$it" } ?: "عام"} • الترتيب: ${z.sortOrder}",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextMuted
                     )
+                    if (st != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                color = ObsidianBg,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                                    Text("القطع / الوزن الصافي", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                    Text(
+                                        "${st.itemsCount} قطعة • ${"%.2f".format(st.netWeightG)} جم",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = GoldPrimary
+                                    )
+                                }
+                            }
+                            Surface(
+                                color = ObsidianBg,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                                    Text("العهدة / المكلّف", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                    Text(
+                                        st.scheduledUserName ?: st.currentHolderName ?: "—",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (st.rotationStatus == "completed") EmeraldOk else TextPrimary
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                inspectingZone = z
+                                loadingItems = true
+                                zoneItems = emptyList()
+                                scope.launch {
+                                    val r = withContext(Dispatchers.IO) {
+                                        runCatching { api.getCustodyZoneItems(z.id) }.getOrNull()
+                                    }
+                                    if (r?.isSuccessful == true && r.body()?.success == true) {
+                                        zoneItems = r.body()!!.items
+                                    }
+                                    loadingItems = false
+                                }
+                            },
+                            border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.4f)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Inventory2, contentDescription = null, modifier = Modifier.size(16.dp), tint = GoldPrimary)
+                            Spacer(Modifier.size(6.dp))
+                            Text("عرض تفاصيل القطع (${st.itemsCount})", color = GoldPrimary, fontWeight = FontWeight.Bold)
+                        }
+                    }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
@@ -348,5 +429,61 @@ fun CustodyZonesScreen(api: ManagerApiService) {
                 }
             }
         }
+    }
+
+    inspectingZone?.let { target ->
+        AlertDialog(
+            onDismissRequest = { inspectingZone = null },
+            containerColor = ObsidianCard,
+            title = {
+                Text(
+                    "قطع موقع «${target.nameAr}»",
+                    color = GoldPrimary,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            },
+            text = {
+                if (loadingItems) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = GoldPrimary)
+                    }
+                } else if (zoneItems.isEmpty()) {
+                    Text("لا توجد قطع مسندة لهذا الموقع حالياً.", color = TextMuted)
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 360.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(zoneItems, key = { it.id }) { item ->
+                            Surface(
+                                color = ObsidianBg,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(item.itemTitle, color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        "${item.goldKarat} • ${"%.3f".format(item.netWeightGrams)} جم صافي • ${item.vaultStatus}",
+                                        color = GoldPrimary,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                    if (!item.holderName.isNullOrBlank()) {
+                                        Text("العهدة لدى: ${item.holderName}", color = EmeraldOk, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    if (!item.rfidEpc.isNullOrBlank()) {
+                                        Text("EPC: ${item.rfidEpc}", color = TextMuted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { inspectingZone = null }) {
+                    Text("إغلاق", color = GoldPrimary, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 }

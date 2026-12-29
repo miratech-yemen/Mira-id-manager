@@ -422,6 +422,17 @@ interface ManagerApiService {
         @Query("include_inactive") includeInactive: Int = 1
     ): Response<CustodyZonesListResponse>
 
+    @GET("api/v1/custody-zones/summary")
+    suspend fun getCustodyZonesSummary(
+        @Query("date") date: String? = null,
+        @Query("shift") shift: String? = null
+    ): Response<CustodyZoneSummaryResponse>
+
+    @GET("api/v1/custody-zones/{id}/items")
+    suspend fun getCustodyZoneItems(
+        @Path("id") id: Int
+    ): Response<CustodyZoneItemsResponse>
+
     @POST("api/v1/custody-zones")
     suspend fun createCustodyZone(
         @Body payload: CustodyZoneUpsertRequest

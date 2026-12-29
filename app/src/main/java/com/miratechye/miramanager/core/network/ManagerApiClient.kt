@@ -6,6 +6,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class ManagerApiClient(initialBaseUrl: String = "https://jewelry.ibreg.org") {
     @Volatile
@@ -18,6 +19,11 @@ class ManagerApiClient(initialBaseUrl: String = "https://jewelry.ibreg.org") {
     private var branchId: Int? = null
 
     @Volatile
+    var onUnauthorized: (() -> Unit)? = null
+
+    private val unauthorizedDispatched = AtomicBoolean(false)
+
+    @Volatile
     var api: ManagerApiService = buildService(baseUrl)
         private set
 
@@ -25,6 +31,9 @@ class ManagerApiClient(initialBaseUrl: String = "https://jewelry.ibreg.org") {
         val norm = normalizeRootUrl(newBaseUrl)
         token = newToken.trim()
         branchId = selectedBranchId
+        if (token.isNotBlank()) {
+            unauthorizedDispatched.set(false)
+        }
         if (norm != baseUrl) {
             baseUrl = norm
             api = buildService(baseUrl)
@@ -54,7 +63,15 @@ class ManagerApiClient(initialBaseUrl: String = "https://jewelry.ibreg.org") {
             if (orig.method in listOf("POST", "PUT", "PATCH", "DELETE") && orig.header("X-Idempotency-Key") == null) {
                 builder.header("X-Idempotency-Key", UUID.randomUUID().toString())
             }
-            chain.proceed(builder.build())
+
+            val response = chain.proceed(builder.build())
+            val path = orig.url.encodedPath
+            if (response.code == 401 && token.isNotBlank() && !path.contains("login")) {
+                if (unauthorizedDispatched.compareAndSet(false, true)) {
+                    onUnauthorized?.invoke()
+                }
+            }
+            response
         }
 
         val client = OkHttpClient.Builder()
@@ -62,6 +79,7 @@ class ManagerApiClient(initialBaseUrl: String = "https://jewelry.ibreg.org") {
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(25, TimeUnit.SECONDS)
             .writeTimeout(25, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .build()
 
         return Retrofit.Builder()
