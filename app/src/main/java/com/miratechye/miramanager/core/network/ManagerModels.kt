@@ -200,7 +200,7 @@ data class WorkforcePolicyDto(
     @SerializedName("shop_wifi_bssid") val shopWifiBssid: String? = null,
     @SerializedName("shift_start") val shiftStart: String = "09:00",
     @SerializedName("shift_end") val shiftEnd: String = "22:00",
-    @SerializedName("working_days") val workingDays: List<String> = listOf("sun", "mon", "tue", "wed", "thu", "sat"),
+    @SerializedName("working_days") val workingDays: String = "1,2,3,4,5,6,7",
     @SerializedName("require_biometric_attendance") val requireBiometricAttendance: Boolean = true,
     @SerializedName("exempt_admin") val exemptAdmin: Boolean = true,
     @SerializedName("simulation_mode") val simulationMode: Boolean = false,
